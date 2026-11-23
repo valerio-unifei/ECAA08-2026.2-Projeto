@@ -3,13 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Desafio de Relações em Grafos (Individual)</title>
+  <title>ECAA08 - Relações em Grafos</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- PeerJS (WebRTC P2P Multiplayer Real no Navegador) -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <!-- Fontes Inter & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <script>
     tailwind.config = {
@@ -23,6 +25,7 @@
           animation: {
             'float': 'float 3s ease-in-out infinite',
             'pop': 'pop 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards',
+            'pulse-gold': 'pulseGold 2.4s infinite',
           },
           keyframes: {
             float: {
@@ -32,6 +35,10 @@
             pop: {
               '0%': { transform: 'scale(0.95)', opacity: '0' },
               '100%': { transform: 'scale(1)', opacity: '1' },
+            },
+            pulseGold: {
+              '0%, 100%': { boxShadow: '0 0 22px rgba(245, 158, 11, 0.35)' },
+              '50%': { boxShadow: '0 0 34px rgba(245, 158, 11, 0.65)' },
             }
           }
         }
@@ -40,623 +47,634 @@
   </script>
 
   <style>
-    /* Tema Quadro-negro de Laboratório & Giz Digital */
+    /* Tema Quadro Negro Acadêmico UNIFEI • Slate & Indigo */
     body {
-      background-color: #0f172a;
+      background-color: #0b1120;
       color: #f8fafc;
       background-image:
-        radial-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px),
-        linear-gradient(to bottom, #0f172a, #0b1120);
-      background-size: 28px 28px, 100% 100%;
+        radial-gradient(rgba(99, 102, 241, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, #0f172a, #090d16);
+      background-size: 26px 26px, 100% 100%;
     }
 
-    .chalkboard-card {
-      background: rgba(30, 41, 59, 0.82);
-      backdrop-filter: blur(12px);
+    .chalk-panel {
+      background: rgba(22, 31, 50, 0.86);
+      backdrop-filter: blur(14px);
       border: 1px solid rgba(71, 85, 105, 0.65);
     }
 
-    .leader-card-highlight {
-      background: linear-gradient(135deg, rgba(245, 158, 11, 0.22) 0%, rgba(30, 41, 59, 0.95) 65%, rgba(15, 23, 42, 0.98) 100%);
+    .leader-highlight {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.25) 0%, rgba(30, 41, 59, 0.96) 60%, rgba(15, 23, 42, 0.98) 100%);
       border: 2px solid #f59e0b !important;
-      box-shadow: 0 0 24px rgba(245, 158, 11, 0.32), inset 0 0 14px rgba(245, 158, 11, 0.12);
+      animation: pulseGold 2.4s infinite;
     }
 
-    .svg-node {
+    .svg-vertex {
       cursor: pointer;
       transition: filter 0.2s ease;
     }
-    .svg-node:hover {
-      filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.75));
+    .svg-vertex:hover {
+      filter: drop-shadow(0 0 9px rgba(56, 189, 248, 0.8));
     }
 
-    /* Scrollbar discreta */
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-    ::-webkit-scrollbar-track {
-      background: #0f172a;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: #334155;
-      border-radius: 999px;
-    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0b1120; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 999px; }
   </style>
 </head>
-<body class="min-h-screen flex flex-col antialiased selection:bg-sky-500/30 selection:text-sky-200">
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
 
-  <!-- Container de Avisos Toast (Sem alert/confirm) -->
+  <!-- Container de Notificações Toast (Sem alert/confirm) -->
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
 
-  <!-- CABEÇALHO DO PROFESSOR DE MATEMÁTICA DISCRETA -->
-  <header class="sticky top-0 z-40 chalkboard-card border-b border-slate-700/80 px-4 py-3">
+  <!-- =========================================================================
+       CABEÇALHO INSTITUCIONAL: PROF. CARLÃO UNIFEI
+       ========================================================================= -->
+  <header class="sticky top-0 z-40 chalk-panel border-b border-slate-700/80 px-4 py-3">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
-      <!-- Identidade Acadêmica -->
+      <!-- Identidade do Prof. Carlão UNIFEI -->
       <div class="flex items-center gap-3">
-        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-400 via-indigo-500 to-emerald-400 p-0.5 shadow-lg shadow-sky-500/20">
-          <div class="w-full h-full bg-slate-900 rounded-[14px] flex items-center justify-center text-xl">
-            🎓
+        <div class="relative w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-500 via-sky-400 to-amber-400 p-0.5 shadow-lg shadow-indigo-500/25 shrink-0">
+          <div class="w-full h-full bg-slate-950 rounded-[14px] flex flex-col items-center justify-center leading-none">
+            <span class="text-lg">👨‍🏫</span>
+            <span class="text-[8px] font-black tracking-tighter text-amber-400 mt-0.5">UNIFEI</span>
           </div>
         </div>
         <div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <h1 class="font-extrabold text-base sm:text-lg tracking-tight text-white">
-              Desafio de Relações em Grafos
+              Prof. Carlão UNIFEI
             </h1>
-            <span class="hidden md:inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
-              Individual • 20 Questões
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">
+              Matemática Discreta • WebRTC P2P
             </span>
           </div>
-          <p class="text-xs text-slate-300">Laboratório de Matemática Discreta • Relações Binárias &amp; Dígrafos</p>
+          <p class="text-xs text-slate-300">Relações Binárias &amp; Dígrafos • Desafio Individual Multiplayer (20 Questões)</p>
         </div>
       </div>
 
-      <!-- Navegação Rápida -->
-      <nav class="flex items-center bg-slate-950/90 p-1 rounded-xl border border-slate-700/80">
-        <button id="nav-arena" onclick="switchTab('arena')" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all bg-sky-600 text-white shadow-md shadow-sky-600/25">
-          🏆 Arena Individual (20 Questões)
+      <!-- Navegação Principal -->
+      <nav class="flex flex-wrap items-center bg-slate-950/90 p-1 rounded-xl border border-slate-700/80 gap-1">
+        <button id="nav-student" onclick="switchView('student')" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all bg-indigo-600 text-white shadow-md shadow-indigo-600/25">
+          🎓 Entrar como Aluno
         </button>
-        <button id="nav-explorer" onclick="switchTab('explorer')" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-300 hover:text-white">
-          🔬 Explorador de Grafos
+        <button id="nav-host" onclick="switchView('host')" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-300 hover:text-white flex items-center gap-1.5">
+          <span>🔐</span> Sala do Prof. Carlão
         </button>
-        <button id="nav-guide" onclick="switchTab('guide')" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-300 hover:text-white">
-          📐 Guia de Propriedades
+        <button id="nav-solo" onclick="switchView('solo')" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-300 hover:text-white">
+          🧠 Treino Solo (20Q)
+        </button>
+        <button id="nav-guide" onclick="switchView('guide')" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-300 hover:text-white">
+          📐 Guia &amp; Sandbox
         </button>
       </nav>
     </div>
   </header>
 
-  <!-- CONTEÚDO PRINCIPAL -->
+  <!-- =========================================================================
+       CORPO PRINCIPAL DA APLICAÇÃO
+       ========================================================================= -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6">
 
-    <!-- =====================================================================
-         ABA 1: ARENA INDIVIDUAL (20 QUESTÕES ALEATÓRIAS EM GRAFOS)
-         ===================================================================== -->
-    <section id="tab-arena" class="space-y-6">
+    <!-- =======================================================================
+         VISÃO 1: MODO ALUNO (CLIENTE WEBRTC P2P VIA PEERJS)
+         ======================================================================= -->
+    <section id="view-student" class="space-y-6 animate-pop">
 
-      <!-- 1A. TELA DE CADASTRO DE ALUNOS INDIVIDUAIS -->
-      <div id="arena-setup" class="grid grid-cols-1 lg:grid-cols-12 gap-6 animate-pop">
-        <!-- Apresentação do Professor -->
-        <div class="lg:col-span-5 chalkboard-card rounded-2xl p-6 flex flex-col justify-between">
-          <div class="space-y-4">
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-500/30 text-sky-300 text-xs font-bold">
-              <span>🧑‍🏫</span> Aula Prática Avaliativa Individual
-            </div>
-            <h2 class="text-2xl sm:text-3xl font-extrabold text-white leading-tight">
-              Analise os <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-emerald-400">Grafos Dirigidos</span> e conquiste o 1º Lugar!
-            </h2>
-            <p class="text-sm text-slate-200 leading-relaxed">
-              "Bem-vindos ao laboratório! Nesta atividade <strong>estritamente individual</strong>, o sistema sorteará <strong>20 questões inéditas</strong> baseadas em dígrafos sobre conjuntos finitos."
-            </p>
-
-            <div class="bg-slate-900/90 rounded-xl p-4 border border-slate-700/80 space-y-2.5 text-xs text-slate-200">
-              <div class="flex items-start gap-2.5">
-                <span class="text-sky-400 font-bold">1.</span>
-                <span><strong>20 Questões Aleatórias em Grafos:</strong> Identificação de propriedades, classificação estrutural (Equivalência, Ordem Parcial/Total) e contraexemplos visuais.</span>
-              </div>
-              <div class="flex items-start gap-2.5">
-                <span class="text-amber-400 font-bold">2.</span>
-                <span><strong>Placar Individual com Líder em Destaque:</strong> O aluno em 1º lugar recebe a <strong>Coroa Dourada</strong> e o selo <strong>1º LUGAR</strong> em tempo real.</span>
-              </div>
-              <div class="flex items-start gap-2.5">
-                <span class="text-emerald-400 font-bold">3.</span>
-                <span><strong>Correção Visual no Dígrafo:</strong> A cada resposta, desenho em tracejado dourado a seta exata do contraexemplo no grafo.</span>
-              </div>
-            </div>
+      <!-- 1A. FORMULÁRIO DE ENTRADA DO ALUNO -->
+      <div id="student-join-card" class="max-w-xl mx-auto chalk-panel rounded-2xl p-6 sm:p-8 space-y-6">
+        <div class="text-center space-y-2">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold">
+            <span>📡</span> Conexão Direta P2P (Sem Cadastro)
           </div>
-
-          <div class="mt-6 pt-4 border-t border-slate-700/80 flex items-center justify-between text-xs text-slate-400">
-            <span>Precisa revisar antes?</span>
-            <button onclick="switchTab('guide')" class="text-sky-400 hover:text-sky-300 font-bold underline underline-offset-4">
-              Abrir Guia de Propriedades →
-            </button>
-          </div>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-white">
+            Arena do Prof. Carlão UNIFEI
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-300">
+            Digite seu nome completo ou matrícula e o código da sala projetado pelo professor para competir individualmente nas 20 questões de grafos.
+          </p>
         </div>
 
-        <!-- Cadastro Individual (Local ou Online) -->
-        <div class="lg:col-span-7 chalkboard-card rounded-2xl p-6 space-y-6">
+        <div class="space-y-4">
           <div>
-            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">1. Escolha como os Alunos vão Competir</label>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <button id="btn-mode-local" onclick="selectParticipationMode('local')" class="p-3.5 rounded-xl border-2 border-sky-500 bg-sky-500/15 text-left transition-all">
-                <div class="flex items-center justify-between mb-1">
-                  <span class="font-bold text-sm text-white">🏫 Modo Sala Local</span>
-                  <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-sky-500 text-slate-950">2 A 8 ALUNOS</span>
-                </div>
-                <p class="text-xs text-slate-300">Alunos individuais alternam turnos no mesmo computador ou projetor.</p>
-              </button>
-
-              <button id="btn-mode-online" onclick="selectParticipationMode('online')" class="p-3.5 rounded-xl border border-slate-700 bg-slate-900/70 hover:border-slate-500 text-left transition-all">
-                <div class="flex items-center justify-between mb-1">
-                  <span class="font-bold text-sm text-white">🌐 Modo Online (Sala)</span>
-                  <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">MULTI-TELA</span>
-                </div>
-                <p class="text-xs text-slate-400">Cada aluno entra com seu próprio nome pelo celular ou notebook usando o código.</p>
-              </button>
-            </div>
+            <label for="stu-name-input" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
+              Seu Nome / Matrícula (Individual)
+            </label>
+            <input type="text" id="stu-name-input" placeholder="Ex: Gabriel Costa - 20260142" maxlength="28"
+              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-indigo-400 transition" />
           </div>
 
-          <!-- PAINEL MODO SALA LOCAL (2 A 8 ALUNOS INDIVIDUAIS) -->
-          <div id="panel-local-setup" class="space-y-5">
+          <div>
+            <label for="stu-room-code-input" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
+              Código da Sala Principal
+            </label>
+            <input type="text" id="stu-room-code-input" placeholder="Ex: CARLAO-4829" maxlength="14"
+              class="w-full uppercase font-mono text-center text-lg font-extrabold tracking-widest bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-amber-300 focus:outline-none focus:border-amber-400 transition" />
+          </div>
+
+          <button id="btn-student-connect" onclick="connectAsStudent()"
+            class="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-indigo-500 via-sky-500 to-emerald-500 hover:from-indigo-400 hover:to-emerald-400 text-slate-950 font-extrabold text-sm sm:text-base shadow-lg shadow-indigo-500/25 transition-all transform active:scale-[0.99] flex items-center justify-center gap-2">
+            <span>🚀</span> Entrar na Sala do Prof. Carlão
+          </button>
+
+          <div id="student-conn-status" class="hidden text-center text-xs font-semibold text-sky-300 bg-sky-950/50 border border-sky-500/30 rounded-xl p-3">
+            Conectando via WebRTC ao computador do Prof. Carlão UNIFEI...
+          </div>
+        </div>
+
+        <div class="pt-4 border-t border-slate-700/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+          <span>Quer praticar antes da aula?</span>
+          <button onclick="switchView('solo')" class="text-indigo-400 hover:text-indigo-300 font-bold underline underline-offset-4">
+            Abrir Treino Solo (20 Questões) →
+          </button>
+        </div>
+      </div>
+
+      <!-- 1B. LOBBY DO ALUNO (AGUARDANDO O PROF. CARLÃO INICIAR) -->
+      <div id="student-lobby-card" class="hidden max-w-2xl mx-auto chalk-panel rounded-2xl p-6 sm:p-8 space-y-6 animate-pop">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-700/80">
+          <div>
+            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-400">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span> Conectado ao Host (WebRTC P2P)
+            </span>
+            <h2 class="text-xl font-extrabold text-white mt-1">Sala: <span id="stu-lobby-room" class="font-mono text-amber-300">---</span></h2>
+          </div>
+          <button onclick="disconnectStudent()" class="text-xs font-semibold text-slate-400 hover:text-rose-400 px-3 py-1.5 rounded-lg border border-slate-700">
+            Sair da Sala
+          </button>
+        </div>
+
+        <div class="bg-slate-900/90 border border-indigo-500/30 rounded-xl p-4 flex items-center gap-3.5">
+          <div class="text-3xl">👨‍🏫</div>
+          <div>
+            <div class="text-xs font-bold text-indigo-300">Recado do Prof. Carlão UNIFEI:</div>
+            <p class="text-xs sm:text-sm text-slate-200 mt-0.5">
+              "Aguarde na sala! Assim que todos os alunos entrarem, iniciarei a bateria de <strong>20 questões sobre dígrafos</strong>."
+            </p>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Alunos Conectados na Sala</span>
+            <span id="stu-lobby-count" class="font-mono text-xs font-bold text-sky-300">0 alunos</span>
+          </div>
+          <div id="stu-lobby-roster" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+        </div>
+      </div>
+
+      <!-- 1C. TELA DE JOGO ATIVA DO ALUNO (DISPOSITIVO DO ALUNO) -->
+      <div id="student-game-area" class="hidden space-y-5">
+        <!-- Mini Placar do Aluno + Líder Atual -->
+        <div class="chalk-panel rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <span id="stu-q-badge" class="px-3 py-1 rounded-lg bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 font-mono text-xs sm:text-sm font-extrabold">
+              Questão 1 de 20
+            </span>
             <div>
-              <div class="flex items-center justify-between mb-2">
-                <label class="text-xs font-bold uppercase tracking-wider text-slate-300">2. Alunos Participantes (2 a 8 Alunos Individuais)</label>
-                <button id="btn-add-student" onclick="addStudentField()" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30 transition">
-                  + Adicionar Aluno
-                </button>
-              </div>
-              <div id="students-inputs-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <!-- Campos individuais gerados via JS -->
+              <div class="text-[11px] text-slate-400">Você (<span id="stu-self-name" class="text-white font-bold">Aluno</span>)</div>
+              <div class="font-mono text-sm font-extrabold text-sky-300">
+                <span id="stu-self-score">0</span> pts • Posição: <span id="stu-self-rank" class="text-amber-300">#1</span>
               </div>
             </div>
-
-            <div class="bg-slate-900/80 border border-slate-700/80 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div class="text-xs font-bold text-white">Estrutura da Bateria de Questões</div>
-                <div class="text-xs text-slate-400">20 questões sorteadas aleatoriamente (Grafos sobre A = {1,2,3} e A = {1,2,3,4})</div>
-              </div>
-              <span class="font-mono text-xs font-bold px-3 py-1 rounded-lg bg-sky-500/20 text-sky-300 border border-sky-500/30">
-                20 Questões Fixas
-              </span>
-            </div>
-
-            <button onclick="startLocalArena()" class="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-sky-500 via-indigo-500 to-emerald-500 hover:from-sky-400 hover:to-emerald-400 text-slate-950 font-extrabold text-base shadow-lg shadow-sky-500/25 transition-all transform active:scale-[0.99] flex items-center justify-center gap-2">
-              <span>🚀</span> Iniciar Desafio Individual (20 Questões)
-            </button>
           </div>
 
-          <!-- PAINEL MODO ONLINE (FIREBASE FIRESTORE) -->
-          <div id="panel-online-setup" class="hidden space-y-4">
-            <div class="bg-slate-900/90 border border-slate-700 rounded-xl p-4 space-y-4">
-              <div>
-                <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">Nome Completo / Apelido do Aluno</label>
-                <input type="text" id="online-student-name" placeholder="Ex: Lucas Pereira" maxlength="24" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-sky-400" />
-              </div>
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <button onclick="createOnlineArena()" class="py-3 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm transition flex items-center justify-center gap-2">
-                  <span>✨</span> Criar Sala Individual
-                </button>
-                <div class="flex gap-2">
-                  <input type="text" id="online-code-input" placeholder="CÓDIGO" maxlength="6" class="w-28 uppercase font-mono text-center bg-slate-950 border border-slate-700 rounded-xl px-2 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400" />
-                  <button onclick="joinOnlineArena()" class="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition">
-                    Entrar
-                  </button>
-                </div>
-              </div>
-              <p class="text-xs text-slate-400">Cada aluno responde na sua vez e acompanha o líder em tempo real.</p>
+          <!-- Destaque do Líder Geral da Turma -->
+          <div id="stu-leader-banner" class="flex items-center gap-2.5 px-3.5 py-2 rounded-xl leader-highlight">
+            <span class="text-lg">👑</span>
+            <div>
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">1º Lugar na Turma</div>
+              <div id="stu-leader-info" class="text-xs font-bold text-white">Aguardando pontos...</div>
             </div>
           </div>
         </div>
-      </div>
 
-      <!-- 1B. ARENA EM ANDAMENTO (PLACAR AO VIVO + QUESTÃO COM IMAGEM DE GRAFO) -->
-      <div id="arena-playing" class="hidden space-y-5">
-
-        <!-- PLACAR AO VIVO INDIVIDUAL COM DESTAQUE PARA O LÍDER EM 1º LUGAR -->
-        <div class="chalkboard-card rounded-2xl p-4">
-          <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
-            <div class="flex items-center gap-3">
-              <span id="question-progress-badge" class="px-3 py-1 rounded-lg bg-sky-500/20 text-sky-300 border border-sky-500/40 font-mono text-xs sm:text-sm font-extrabold">
-                Questão 1 de 20
-              </span>
-              <span id="online-room-tag" class="hidden px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-mono text-xs font-bold">
-                Sala: -----
-              </span>
-              <!-- Barra de progresso visual das 20 questões -->
-              <div class="hidden sm:block w-36 h-2 bg-slate-900 rounded-full overflow-hidden border border-slate-700">
-                <div id="question-progress-bar" class="h-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-300" style="width: 5%;"></div>
-              </div>
-            </div>
-
-            <button onclick="abortArena()" class="text-xs font-semibold text-slate-400 hover:text-rose-400 px-2.5 py-1 rounded-lg hover:bg-rose-500/10 transition">
-              Encerrar Sessão
-            </button>
-          </div>
-
-          <!-- Grid Ordenado de Alunos (1º Lugar com Coroa Dourada e Selo) -->
-          <div id="live-scoreboard" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 gap-2.5">
-            <!-- Cards gerados via JS -->
-          </div>
-        </div>
-
-        <!-- ÁREA DA QUESTÃO: GRAFO SVG À ESQUERDA + PERGUNTA/RESPOSTA À DIREITA -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-
-          <!-- COLUNA ESQUERDA: IMAGEM DO DÍGRAFO SVG E PARES ORDENADOS -->
-          <div class="lg:col-span-6 chalkboard-card rounded-2xl p-5 flex flex-col justify-between space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <span id="graph-category-label" class="text-[11px] font-bold uppercase tracking-wider text-sky-400">
-                  Representação Visual do Dígrafo
-                </span>
-                <h3 id="graph-set-title" class="text-base sm:text-lg font-extrabold text-white">
-                  Relação R sobre A = {1, 2, 3, 4}
-                </h3>
-              </div>
-              <button onclick="togglePairsHelper()" id="btn-toggle-pairs" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 transition">
-                👁️ Ocultar Pares R
-              </button>
+          <!-- Grafo SVG no dispositivo do Aluno -->
+          <div class="lg:col-span-6 chalk-panel rounded-2xl p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 id="stu-graph-title" class="font-extrabold text-sm sm:text-base text-white">Relação R sobre A = {1, 2, 3}</h3>
+              <span id="stu-pairs-count" class="font-mono text-xs text-slate-400">|R| = 0</span>
             </div>
-
-            <!-- IMAGEM DO GRAFO DIRIGIDO (DÍGRAFO SVG) -->
-            <div class="relative bg-slate-950 rounded-2xl border-2 border-slate-700/90 p-3 flex flex-col items-center justify-center shadow-inner">
-              <svg id="question-graph-svg" viewBox="0 0 380 300" class="w-full max-w-[400px] h-auto select-none" role="img" aria-label="Grafo dirigido da relação binária R">
-                <!-- Renderizado dinamicamente -->
-              </svg>
-
-              <!-- Legenda de Contraexemplo Visual (aparece após responder) -->
-              <div id="graph-counterexample-legend" class="hidden mt-2 w-full bg-slate-900/95 border border-slate-700 rounded-xl px-3 py-1.5 text-[11px] flex flex-wrap items-center justify-center gap-4">
-                <span class="flex items-center gap-1.5 text-sky-300 font-medium">
-                  <span class="w-3.5 h-0.5 bg-sky-400 inline-block"></span> Aresta de R
-                </span>
-                <span class="flex items-center gap-1.5 text-amber-300 font-bold">
-                  <span class="w-3.5 h-0.5 border-b-2 border-dashed border-amber-400 inline-block"></span> Contraexemplo (Faltante)
-                </span>
-                <span class="flex items-center gap-1.5 text-rose-400 font-medium">
-                  <span class="w-3.5 h-0.5 bg-rose-500 inline-block"></span> Violação
-                </span>
+            <div class="bg-slate-950 rounded-2xl border-2 border-slate-700/90 p-3 flex flex-col items-center">
+              <svg id="stu-graph-svg" viewBox="0 0 380 300" class="w-full max-w-[380px] h-auto select-none"></svg>
+              <div id="stu-graph-legend" class="hidden mt-2 text-[11px] text-amber-300 font-bold">
+                --- Seta tracejada dourada indica o contraexemplo/aresta faltante
               </div>
             </div>
-
-            <!-- Apoio Complementar: Conjunto de Pares Ordenados -->
-            <div id="pairs-helper-box" class="bg-slate-900/90 rounded-xl p-3.5 border border-slate-700/80">
-              <div class="flex items-center justify-between mb-1">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pares Ordenados da Relação (Apoio)</span>
-                <span id="pairs-count-badge" class="font-mono text-[11px] text-slate-400">|R| = 0</span>
-              </div>
-              <div id="question-pairs-text" class="font-mono text-xs sm:text-sm text-emerald-300 break-words leading-relaxed">
-                R = { (1,1), (2,2) }
-              </div>
+            <div class="bg-slate-900/90 rounded-xl p-3 border border-slate-700/80 font-mono text-xs text-emerald-300 break-words" id="stu-pairs-text">
+              R = ∅
             </div>
           </div>
 
-          <!-- COLUNA DIREITA: ALUNO DA VEZ, ENUNCIADO, ALTERNATIVAS E FEEDBACK -->
-          <div class="lg:col-span-6 chalkboard-card rounded-2xl p-5 flex flex-col justify-between space-y-4">
-            <div class="space-y-4">
-              <!-- Faixa do Aluno da Vez -->
-              <div class="p-3.5 rounded-xl bg-gradient-to-r from-sky-500/20 via-indigo-500/15 to-slate-900 border border-sky-500/40 flex items-center justify-between">
-                <div class="flex items-center gap-3">
-                  <div id="current-student-avatar" class="w-10 h-10 rounded-xl bg-sky-500 text-slate-950 flex items-center justify-center font-extrabold text-base shadow">
-                    A
-                  </div>
-                  <div>
-                    <div class="text-[11px] uppercase tracking-wider font-bold text-sky-300">Aluno da Vez</div>
-                    <div id="current-student-name" class="text-base sm:text-lg font-extrabold text-white">Aluno 1</div>
-                  </div>
-                </div>
-                <div class="text-right">
-                  <div class="text-[11px] text-slate-400">Sequência</div>
-                  <div id="current-student-streak" class="font-mono text-sm font-bold text-amber-400">🔥 0x</div>
-                </div>
-              </div>
+          <!-- Alternativas & Envio do Aluno -->
+          <div class="lg:col-span-6 chalk-panel rounded-2xl p-5 flex flex-col justify-between space-y-4">
+            <div class="space-y-3.5">
+              <span id="stu-kind-pill" class="inline-block px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                Propriedades
+              </span>
+              <h4 id="stu-enunciado" class="font-bold text-sm sm:text-base text-white leading-snug">
+                Carregando questão...
+              </h4>
+              <p id="stu-hint" class="text-xs text-slate-300"></p>
 
-              <!-- Enunciado da Questão -->
-              <div class="space-y-1">
-                <span id="question-mode-pill" class="inline-block px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                  Identificação de Propriedades
-                </span>
-                <h4 id="question-enunciado" class="font-bold text-sm sm:text-base text-white leading-snug">
-                  Observe o grafo dirigido ao lado. Quais propriedades esta relação R satisfaz?
-                </h4>
-                <p id="question-hint" class="text-xs text-slate-300">
-                  Marque todas as propriedades verdadeiras (ou deixe nenhuma marcada caso R não satisfaça nenhuma).
-                </p>
-              </div>
+              <div id="stu-multi-box" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+              <div id="stu-single-box" class="hidden grid grid-cols-1 gap-2.5"></div>
 
-              <!-- MODO A: Seleção Múltipla das 6 Propriedades -->
-              <div id="multi-props-container" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <!-- Checkboxes estilizados gerados via JS -->
-              </div>
-
-              <!-- MODO B / C: Múltipla Escolha (Classificação Estrutural ou Contraexemplo Visual) -->
-              <div id="single-choice-container" class="hidden grid grid-cols-1 gap-2.5">
-                <!-- Opções A, B, C, D geradas via JS -->
-              </div>
-
-              <!-- FEEDBACK DIDÁTICO DO PROFESSOR -->
-              <div id="professor-feedback-panel" class="hidden rounded-xl p-4 border space-y-2 animate-pop">
-                <div class="flex items-center justify-between gap-2">
-                  <div class="flex items-center gap-2">
-                    <span class="text-lg">🧑‍🏫</span>
-                    <span id="feedback-title" class="font-bold text-sm text-white">Comentário do Professor</span>
-                  </div>
-                  <span id="feedback-score-badge" class="px-2.5 py-0.5 rounded-full font-mono text-xs font-extrabold">
-                    +100 pts
-                  </span>
-                </div>
-                <ul id="feedback-explanation-list" class="space-y-1.5 text-xs text-slate-100 leading-relaxed">
-                  <!-- Explicações detalhadas citando vértices/arestas -->
-                </ul>
-              </div>
+              <!-- Status pós-envio / Feedback quando Prof. Carlão revela -->
+              <div id="stu-feedback-box" class="hidden rounded-xl p-4 border space-y-2 animate-pop"></div>
             </div>
 
-            <!-- Botões de Confirmação / Avanço -->
-            <div class="pt-2">
-              <button id="btn-confirm-answer" onclick="confirmStudentAnswer()" class="w-full py-3.5 px-5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm sm:text-base shadow-lg shadow-emerald-500/20 transition-all flex items-center justify-center gap-2">
-                <span>✓</span> Confirmar Resposta
-              </button>
-              <button id="btn-next-question" onclick="goToNextQuestion()" class="hidden w-full py-3.5 px-5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-sm sm:text-base shadow-lg shadow-sky-500/20 transition-all flex items-center justify-center gap-2">
-                <span>Próxima Questão</span> <span>→</span>
-              </button>
-            </div>
+            <button id="btn-stu-submit" onclick="submitStudentRoundAnswer()"
+              class="w-full py-3.5 px-5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm sm:text-base shadow-lg shadow-emerald-500/20 transition-all">
+              ✓ Enviar Minha Resposta
+            </button>
           </div>
         </div>
       </div>
 
-      <!-- 1C. TELA DE PÓDIO FINAL (APÓS AS 20 QUESTÕES) -->
-      <div id="arena-podium" class="hidden chalkboard-card rounded-2xl p-6 sm:p-8 text-center space-y-6 animate-pop">
-        <div class="space-y-2">
+      <!-- 1D. PÓDIO FINAL DO ALUNO -->
+      <div id="student-podium-area" class="hidden chalk-panel rounded-2xl p-6 sm:p-8 text-center space-y-6 animate-pop">
+        <div class="text-4xl animate-float">👑</div>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-white">Fim das 20 Questões!</h2>
+        <p id="stu-podium-msg" class="text-sm text-slate-200 max-w-xl mx-auto"></p>
+        <div id="stu-podium-list" class="max-w-2xl mx-auto space-y-2 text-left"></div>
+        <button onclick="disconnectStudent()" class="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm">
+          Voltar ao Início
+        </button>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         VISÃO 2: SALA PRINCIPAL DO PROFESSOR (HOST WEBRTC P2P COM SENHA ÚNICA)
+         ======================================================================= -->
+    <section id="view-host" class="hidden space-y-6 animate-pop">
+
+      <!-- 2A. PORTÃO DE AUTENTICAÇÃO DO PROF. CARLÃO UNIFEI -->
+      <div id="host-auth-gate" class="max-w-lg mx-auto chalk-panel rounded-2xl p-6 sm:p-8 space-y-6">
+        <div class="text-center space-y-2">
+          <div class="w-16 h-16 mx-auto rounded-2xl bg-amber-500/15 border-2 border-amber-400/60 flex items-center justify-center text-3xl">
+            🔐
+          </div>
+          <div class="text-xs font-extrabold uppercase tracking-wider text-amber-400">Acesso Restrito ao Docente</div>
+          <h2 class="text-2xl font-extrabold text-white">Sala Principal • Prof. Carlão UNIFEI</h2>
+          <p class="text-xs sm:text-sm text-slate-300">
+            Insira a senha única do professor para criar a Sala Principal WebRTC e gerenciar as 20 questões da turma.
+          </p>
+        </div>
+
+        <div class="space-y-4">
+          <div>
+            <label for="host-password-input" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
+              Senha Única do Professor
+            </label>
+            <div class="relative">
+              <input type="password" id="host-password-input" placeholder="Digite a senha docente..."
+                onkeydown="if(event.key==='Enter') unlockHostPanel()"
+                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-sm text-white pr-12 focus:outline-none focus:border-amber-400" />
+              <button type="button" onclick="toggleHostPwdVisibility()" class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-white">
+                👁️
+              </button>
+            </div>
+            <p id="host-auth-error" class="hidden text-xs font-bold text-rose-400 mt-1.5">
+              Senha incorreta! Apenas o Prof. Carlão UNIFEI pode abrir a sala principal.
+            </p>
+          </div>
+
+          <button onclick="unlockHostPanel()"
+            class="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-extrabold text-sm sm:text-base shadow-lg shadow-amber-500/20 transition-all">
+            🔓 Autenticar e Criar Sala Principal
+          </button>
+        </div>
+
+        <!-- Dica discreta para demonstração/teste do docente -->
+        <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 text-center text-[11px] text-slate-400">
+          Senha padrão configurada para aula: <span class="font-mono font-bold text-amber-300 select-all">UNIFEI2026</span>
+        </div>
+      </div>
+
+      <!-- 2B. PAINEL DE CONTROLE & TELÃO DO PROF. CARLÃO UNIFEI (AUTENTICADO) -->
+      <div id="host-dashboard" class="hidden space-y-5">
+
+        <!-- Barra Superior da Sala Principal (Código, Link Direto e Controles de Rodada) -->
+        <div class="chalk-panel rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 border-amber-500/40">
+          <div class="flex flex-wrap items-center gap-4">
+            <div class="bg-slate-950 border-2 border-amber-400/80 rounded-xl px-4 py-2 text-center">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-400">Código da Sala P2P</div>
+              <div id="host-room-code-display" class="font-mono text-xl sm:text-2xl font-black text-white tracking-wider">
+                CARLAO-0000
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex items-center gap-2">
+                <span id="host-peer-status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+                <span id="host-peer-status-text" class="text-xs font-bold text-slate-200">Inicializando servidor WebRTC...</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button onclick="copyRoomCode()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white border border-slate-600 transition">
+                  📋 Copiar Código
+                </button>
+                <button onclick="copyInviteLink()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white transition">
+                  🔗 Copiar Link Direto (?sala=)
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Controles de Fluxo da Aula (Lobby -> Rodada Aberta -> Gabarito -> Próxima -> Pódio) -->
+          <div id="host-controls-bar" class="flex flex-wrap items-center gap-2.5">
+            <button id="btn-host-start-game" onclick="hostStart20Questions()"
+              class="px-5 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-sky-500 hover:from-emerald-400 hover:to-sky-400 text-slate-950 font-extrabold text-sm shadow-lg shadow-emerald-500/20 transition">
+              🚀 Iniciar Partida (20 Questões)
+            </button>
+
+            <button id="btn-host-reveal" onclick="hostRevealRound()"
+              class="hidden px-5 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm shadow-lg shadow-amber-500/20 transition">
+              👁️ Encerrar Rodada &amp; Mostrar Gabarito
+            </button>
+
+            <button id="btn-host-next" onclick="hostNextQuestion()"
+              class="hidden px-5 py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-sm shadow-lg shadow-sky-500/20 transition">
+              Próxima Questão →
+            </button>
+          </div>
+        </div>
+
+        <!-- LOBBY DO PROFESSOR (ANTES DE INICIAR AS 20 QUESTÕES) -->
+        <div id="host-lobby-view" class="chalk-panel rounded-2xl p-6 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-lg font-extrabold text-white">Lobby da Turma • Aguardando Alunos</h3>
+              <p class="text-xs text-slate-300">Projete o código <strong class="text-amber-300 font-mono" id="host-lobby-code-inline">---</strong> ou envie o link direto. Cada aluno compete individualmente.</p>
+            </div>
+            <span id="host-connected-badge" class="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-mono text-xs font-extrabold">
+              0 Alunos Online
+            </span>
+          </div>
+
+          <div id="host-lobby-students-grid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3 min-h-[110px]">
+            <div class="col-span-full flex flex-col items-center justify-center py-8 text-slate-400 text-xs border border-dashed border-slate-700 rounded-xl">
+              Nenhum aluno conectado ainda. Abra outra aba ou celular e entre com o código acima!
+            </div>
+          </div>
+        </div>
+
+        <!-- TELÃO ATIVO DO PROFESSOR (QUESTÃO ATUAL + RANKING AO VIVO COM DESTAQUE DO LÍDER) -->
+        <div id="host-live-stage" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+          <!-- Coluna Esquerda (7 cols): Dígrafo Projetado, Progresso 1..20 e Gabarito Didático -->
+          <div class="lg:col-span-7 chalk-panel rounded-2xl p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <span id="host-q-progress" class="px-3 py-1 rounded-lg bg-indigo-500/25 text-indigo-200 border border-indigo-500/40 font-mono text-xs sm:text-sm font-extrabold">
+                  Questão 1 de 20
+                </span>
+                <span id="host-round-status-pill" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-bold">
+                  ● Recebendo Respostas
+                </span>
+              </div>
+
+              <div class="font-mono text-xs sm:text-sm font-extrabold text-amber-300 bg-slate-950 px-3 py-1 rounded-lg border border-slate-700">
+                Respostas: <span id="host-answers-counter">0 / 0</span>
+              </div>
+            </div>
+
+            <!-- Enunciado Projetado -->
+            <div class="bg-slate-900/90 rounded-xl p-4 border border-slate-700/80 space-y-1">
+              <div id="host-q-kind" class="text-[11px] font-bold uppercase tracking-wider text-sky-400">Tipo da Questão</div>
+              <h3 id="host-q-enunciado" class="text-base sm:text-lg font-extrabold text-white leading-snug">
+                Enunciado da questão...
+              </h3>
+            </div>
+
+            <!-- Dígrafo SVG Grande para Projetor -->
+            <div class="bg-slate-950 rounded-2xl border-2 border-slate-700/90 p-4 flex flex-col items-center">
+              <div class="w-full flex items-center justify-between text-xs text-slate-400 mb-1">
+                <span id="host-graph-set-label" class="font-bold text-slate-200">Relação R sobre A = {1, 2, 3, 4}</span>
+                <span id="host-graph-pairs-label" class="font-mono text-emerald-300">R = { ... }</span>
+              </div>
+              <svg id="host-graph-svg" viewBox="0 0 380 300" class="w-full max-w-[430px] h-auto select-none"></svg>
+              <div id="host-graph-legend" class="hidden mt-2 flex flex-wrap items-center justify-center gap-4 text-xs">
+                <span class="text-sky-300 font-semibold">─── Aresta de R</span>
+                <span class="text-amber-300 font-bold">--- Contraexemplo / Faltante</span>
+                <span class="text-rose-400 font-semibold">─── Violação</span>
+              </div>
+            </div>
+
+            <!-- Explicação Oficial do Prof. Carlão UNIFEI (revelada ao encerrar rodada) -->
+            <div id="host-professor-explanation" class="hidden rounded-xl p-4 bg-indigo-950/50 border border-indigo-400/50 space-y-2 animate-pop">
+              <div class="flex items-center gap-2 font-extrabold text-sm text-amber-300">
+                <span>👨‍🏫</span> Gabarito &amp; Comentário do Prof. Carlão UNIFEI
+              </div>
+              <div id="host-correct-answer-summary" class="text-xs sm:text-sm font-bold text-emerald-300"></div>
+              <ul id="host-explanation-bullets" class="text-xs text-slate-200 space-y-1"></ul>
+            </div>
+          </div>
+
+          <!-- Coluna Direita (5 cols): RANKING INDIVIDUAL AO VIVO (LÍDER EM DESTAQUE) -->
+          <div class="lg:col-span-5 chalk-panel rounded-2xl p-5 flex flex-col justify-between space-y-4">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between border-b border-slate-700/80 pb-3">
+                <div>
+                  <h3 class="font-extrabold text-base text-white flex items-center gap-2">
+                    <span>🏆</span> Ranking Individual ao Vivo
+                  </h3>
+                  <p class="text-[11px] text-slate-400">O 1º lugar recebe destaque dourado automático</p>
+                </div>
+                <span id="host-online-count-mini" class="font-mono text-xs font-bold text-emerald-400">0 online</span>
+              </div>
+
+              <div id="host-live-leaderboard" class="space-y-2.5 max-h-[520px] overflow-y-auto pr-1">
+                <!-- Cards dos alunos ordenados por pontuação -->
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PÓDIO FINAL DO TELÃO DO PROFESSOR (APÓS AS 20 QUESTÕES) -->
+        <div id="host-final-podium" class="hidden chalk-panel rounded-2xl p-6 sm:p-8 text-center space-y-6 animate-pop">
           <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-amber-500/20 border-2 border-amber-400 text-4xl animate-float">
             👑
           </div>
-          <div class="text-xs font-bold uppercase tracking-widest text-amber-400">20 Questões Concluídas</div>
-          <h2 class="text-2xl sm:text-3xl font-extrabold text-white">Pódio Individual da Turma</h2>
-          <p id="podium-winner-speech" class="text-sm text-slate-200 max-w-2xl mx-auto">
-            "Parabéns ao vencedor! A leitura visual de dígrafos é a chave para dominar relações binárias."
-          </p>
-        </div>
+          <div class="space-y-1">
+            <div class="text-xs font-extrabold uppercase tracking-widest text-amber-400">Resultado Oficial • Prof. Carlão UNIFEI</div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-white">Pódio Individual da Turma (20 Questões)</h2>
+            <p id="host-podium-speech" class="text-sm text-slate-200 max-w-2xl mx-auto pt-1"></p>
+          </div>
 
-        <!-- Top 3 Individual -->
-        <div id="podium-top3-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-3xl mx-auto pt-2">
-          <!-- Cards 1º, 2º e 3º lugar -->
-        </div>
+          <div id="host-podium-top3" class="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-3xl mx-auto"></div>
+          <div id="host-podium-full-list" class="max-w-3xl mx-auto space-y-2 text-left"></div>
 
-        <!-- Estatísticas de Precisão de Todos os Alunos -->
-        <div class="max-w-3xl mx-auto space-y-2 text-left">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 px-1">Desempenho Individual Completo</h3>
-          <div id="podium-all-students" class="space-y-2"></div>
-        </div>
-
-        <div class="pt-4 flex flex-wrap items-center justify-center gap-3">
-          <button onclick="startNew20BatterySameStudents()" class="px-6 py-3.5 rounded-xl bg-gradient-to-r from-sky-500 to-emerald-500 hover:from-sky-400 hover:to-emerald-400 text-slate-950 font-extrabold text-sm transition shadow-lg shadow-sky-500/25">
-            🔄 Nova Bateria de 20 Questões Aleatórias
-          </button>
-          <button onclick="returnToSetup()" class="px-6 py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm transition border border-slate-600">
-            ⚙️ Alterar Alunos
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- =====================================================================
-         ABA 2: EXPLORADOR DE GRAFOS INTERATIVO
-         ===================================================================== -->
-    <section id="tab-explorer" class="hidden space-y-6 animate-pop">
-      <div class="chalkboard-card rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 class="text-xl font-extrabold text-white flex items-center gap-2">
-            <span>🔬</span> Explorador Interativo de Grafos
-          </h2>
-          <p class="text-xs sm:text-sm text-slate-300">
-            Clique em um vértice de origem e depois no destino (ou duas vezes no mesmo vértice para criar/remover um <strong>laço</strong>) e observe as propriedades instantaneamente.
-          </p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <select id="explorer-set-size" onchange="setExplorerSize(parseInt(this.value))" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white">
-            <option value="3">A = {1, 2, 3}</option>
-            <option value="4" selected>A = {1, 2, 3, 4}</option>
-          </select>
-          <button onclick="loadExplorerPreset('equivalence')" class="px-3 py-2 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 text-purple-200 border border-purple-500/40 text-xs font-bold transition">
-            Ex: Equivalência
-          </button>
-          <button onclick="loadExplorerPreset('partial')" class="px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-500/40 text-xs font-bold transition">
-            Ex: Ordem Parcial
-          </button>
-          <button onclick="loadExplorerPreset('total')" class="px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-500/40 text-xs font-bold transition">
-            Ex: Ordem Total
-          </button>
-          <button onclick="loadExplorerPreset('empty')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition">
-            Limpar (R = ∅)
-          </button>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div class="lg:col-span-6 chalkboard-card rounded-2xl p-5 space-y-4">
-          <div class="flex items-center justify-between">
-            <span id="explorer-status-pill" class="text-xs font-bold px-3 py-1 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/40">
-              Passo 1: Clique em um vértice de origem
-            </span>
-            <button id="explorer-cancel-btn" onclick="cancelExplorerSelection()" class="hidden text-xs text-slate-400 hover:text-white underline">
-              Cancelar seleção
+          <div class="pt-3">
+            <button onclick="hostRestartNew20Battery()"
+              class="px-6 py-3.5 rounded-xl bg-gradient-to-r from-indigo-500 to-emerald-500 hover:from-indigo-400 hover:to-emerald-400 text-slate-950 font-extrabold text-sm shadow-lg">
+              🔄 Nova Bateria de 20 Questões com a Mesma Turma
             </button>
           </div>
-
-          <div class="bg-slate-950 rounded-2xl border-2 border-slate-700/90 p-3 flex items-center justify-center">
-            <svg id="explorer-graph-svg" viewBox="0 0 380 300" class="w-full max-w-[400px] h-auto select-none"></svg>
-          </div>
-
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-xs font-bold text-slate-400">Completar Fecho:</span>
-            <div class="flex flex-wrap gap-2">
-              <button onclick="applyExplorerClosure('reflexive')" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-sky-500/20 border border-slate-700 text-xs font-semibold text-slate-200 transition">
-                + Reflexivo
-              </button>
-              <button onclick="applyExplorerClosure('symmetric')" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-sky-500/20 border border-slate-700 text-xs font-semibold text-slate-200 transition">
-                + Simétrico
-              </button>
-              <button onclick="applyExplorerClosure('transitive')" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-sky-500/20 border border-slate-700 text-xs font-semibold text-slate-200 transition">
-                + Transitivo
-              </button>
-            </div>
-          </div>
-
-          <div class="bg-slate-900/90 rounded-xl p-3.5 border border-slate-700/80">
-            <div class="text-[11px] font-bold uppercase text-slate-400 mb-1">Pares Ordenados R</div>
-            <div id="explorer-pairs-text" class="font-mono text-xs sm:text-sm text-emerald-300 break-words">R = ∅</div>
-          </div>
-        </div>
-
-        <div class="lg:col-span-6 chalkboard-card rounded-2xl p-5 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="font-extrabold text-base text-white">Análise Instantânea das Propriedades</h3>
-            <div id="explorer-structural-badges" class="flex flex-wrap gap-1.5"></div>
-          </div>
-          <div id="explorer-properties-report" class="space-y-2.5"></div>
         </div>
       </div>
     </section>
 
-    <!-- =====================================================================
-         ABA 3: GUIA DE PROPRIEDADES (AULA DO PROFESSOR)
-         ===================================================================== -->
-    <section id="tab-guide" class="hidden space-y-6 animate-pop">
-      <div class="chalkboard-card rounded-2xl p-6 space-y-6">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-slate-700/80">
+    <!-- =======================================================================
+         VISÃO 3: TREINO SOLO OFFLINE (20 QUESTÕES ALEATÓRIAS EM GRAFOS)
+         ======================================================================= -->
+    <section id="view-solo" class="hidden space-y-5 animate-pop">
+      <div class="chalk-panel rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <span id="solo-q-badge" class="px-3 py-1 rounded-lg bg-sky-500/20 text-sky-300 border border-sky-500/40 font-mono text-xs sm:text-sm font-extrabold">
+            Treino Solo • Questão 1 de 20
+          </span>
+          <div class="font-mono text-xs sm:text-sm font-bold text-amber-300">
+            Pontuação: <span id="solo-score">0</span> pts • Sequência: <span id="solo-streak">🔥 0x</span>
+          </div>
+        </div>
+        <button onclick="resetSoloTraining()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-600">
+          🔄 Reiniciar 20 Questões
+        </button>
+      </div>
+
+      <div id="solo-active-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-6 chalk-panel rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 id="solo-graph-title" class="font-extrabold text-base text-white">Relação R sobre A = {1, 2, 3}</h3>
+            <span id="solo-pairs-count" class="font-mono text-xs text-slate-400">|R| = 0</span>
+          </div>
+          <div class="bg-slate-950 rounded-2xl border-2 border-slate-700/90 p-3 flex flex-col items-center">
+            <svg id="solo-graph-svg" viewBox="0 0 380 300" class="w-full max-w-[400px] h-auto select-none"></svg>
+            <div id="solo-graph-legend" class="hidden mt-2 text-xs text-amber-300 font-bold">
+              --- Seta tracejada dourada indica o contraexemplo / aresta faltante
+            </div>
+          </div>
+          <div id="solo-pairs-text" class="bg-slate-900/90 rounded-xl p-3 border border-slate-700/80 font-mono text-xs text-emerald-300">
+            R = ∅
+          </div>
+        </div>
+
+        <div class="lg:col-span-6 chalk-panel rounded-2xl p-5 flex flex-col justify-between space-y-4">
+          <div class="space-y-3.5">
+            <span id="solo-kind-pill" class="inline-block px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+              Análise de Propriedades
+            </span>
+            <h4 id="solo-enunciado" class="font-bold text-sm sm:text-base text-white leading-snug"></h4>
+            <p id="solo-hint" class="text-xs text-slate-300"></p>
+
+            <div id="solo-multi-box" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+            <div id="solo-single-box" class="hidden grid grid-cols-1 gap-2.5"></div>
+
+            <div id="solo-feedback-box" class="hidden rounded-xl p-4 border space-y-2 animate-pop"></div>
+          </div>
+
           <div>
-            <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Quadro-Negro do Professor • Referência Rápida</span>
-            <h2 class="text-2xl font-extrabold text-white mt-1">Como Ler Propriedades de Relações em Dígrafos</h2>
-            <p class="text-sm text-slate-300 mt-1">
-              Dada uma relação binária <span class="font-mono text-sky-300">R ⊆ A × A</span>, cada par <span class="font-mono text-emerald-300">(x, y) ∈ R</span> é desenhado como uma seta dirigida <span class="font-mono text-sky-300">x → y</span>.
-            </p>
+            <button id="btn-solo-confirm" onclick="confirmSoloAnswer()" class="w-full py-3.5 px-5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm sm:text-base shadow-lg">
+              ✓ Confirmar Resposta
+            </button>
+            <button id="btn-solo-next" onclick="nextSoloQuestion()" class="hidden w-full py-3.5 px-5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-sm sm:text-base shadow-lg">
+              Próxima Questão →
+            </button>
           </div>
-          <button onclick="switchTab('arena')" class="shrink-0 px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs sm:text-sm transition">
-            Ir para as 20 Questões →
-          </button>
         </div>
+      </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          <div class="bg-slate-900/90 rounded-xl p-4 border border-slate-700/80 space-y-2">
-            <div class="flex items-center justify-between">
-              <h3 class="font-bold text-base text-sky-300">1. Reflexiva</h3>
-              <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-sky-500/15 text-sky-300">Laço em TODOS</span>
-            </div>
-            <div class="font-mono text-xs bg-slate-950 p-2 rounded-lg text-emerald-300 border border-slate-800">
-              ∀x ∈ A, (x, x) ∈ R
-            </div>
-            <p class="text-xs text-slate-300 leading-relaxed">
-              <strong>No Grafo:</strong> Todo vértice deve ter um laço apontando para si mesmo. Se faltar um único laço, já não é reflexiva.
-            </p>
+      <div id="solo-podium-box" class="hidden chalk-panel rounded-2xl p-8 text-center space-y-4 animate-pop">
+        <div class="text-4xl">🎓</div>
+        <h3 class="text-2xl font-extrabold text-white">Treino Solo Concluído (20/20)!</h3>
+        <p id="solo-final-summary" class="text-sm text-slate-200"></p>
+        <button onclick="resetSoloTraining()" class="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm">
+          Gerar Nova Bateria de 20 Questões
+        </button>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         VISÃO 4: GUIA DE PROPRIEDADES & SANDBOX DE DÍGRAFOS
+         ======================================================================= -->
+    <section id="view-guide" class="hidden space-y-6 animate-pop">
+      <!-- Sandbox Interativo -->
+      <div class="chalk-panel rounded-2xl p-5 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-extrabold text-white">🔬 Sandbox Interativo de Dígrafos • Prof. Carlão UNIFEI</h2>
+            <p class="text-xs sm:text-sm text-slate-300">Clique em um vértice de origem e depois no destino (ou duas vezes no mesmo vértice para laço) para testar propriedades em tempo real.</p>
           </div>
-
-          <div class="bg-slate-900/90 rounded-xl p-4 border border-slate-700/80 space-y-2">
-            <div class="flex items-center justify-between">
-              <h3 class="font-bold text-base text-sky-300">2. Irreflexiva</h3>
-              <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-sky-500/15 text-sky-300">NENHUM laço</span>
-            </div>
-            <div class="font-mono text-xs bg-slate-950 p-2 rounded-lg text-emerald-300 border border-slate-800">
-              ∀x ∈ A, (x, x) ∉ R
-            </div>
-            <p class="text-xs text-slate-300 leading-relaxed">
-              <strong>No Grafo:</strong> Nenhum vértice pode ter laço. Grafos com alguns laços e outros sem não são nem reflexivos nem irreflexivos.
-            </p>
-          </div>
-
-          <div class="bg-slate-900/90 rounded-xl p-4 border border-slate-700/80 space-y-2">
-            <div class="flex items-center justify-between">
-              <h3 class="font-bold text-base text-sky-300">3. Simétrica</h3>
-              <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-sky-500/15 text-sky-300">Ida e volta</span>
-            </div>
-            <div class="font-mono text-xs bg-slate-950 p-2 rounded-lg text-emerald-300 border border-slate-800">
-              ∀x,y ∈ A, (x,y) ∈ R → (y,x) ∈ R
-            </div>
-            <p class="text-xs text-slate-300 leading-relaxed">
-              <strong>No Grafo:</strong> Toda seta entre vértices distintos precisa ter a seta oposta de volta. Laços não atrapalham a simetria.
-            </p>
-          </div>
-
-          <div class="bg-slate-900/90 rounded-xl p-4 border border-slate-700/80 space-y-2">
-            <div class="flex items-center justify-between">
-              <h3 class="font-bold text-base text-sky-300">4. Antissimétrica</h3>
-              <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-sky-500/15 text-sky-300">Sem mão dupla ≠</span>
-            </div>
-            <div class="font-mono text-xs bg-slate-950 p-2 rounded-lg text-emerald-300 border border-slate-800">
-              ((x,y) ∈ R ∧ (y,x) ∈ R) → x = y
-            </div>
-            <p class="text-xs text-slate-300 leading-relaxed">
-              <strong>No Grafo:</strong> Nunca há par de setas opostas entre dois vértices <strong>diferentes</strong>. Laços (x = y) são totalmente permitidos!
-            </p>
-          </div>
-
-          <div class="bg-slate-900/90 rounded-xl p-4 border border-slate-700/80 space-y-2">
-            <div class="flex items-center justify-between">
-              <h3 class="font-bold text-base text-sky-300">5. Assimétrica</h3>
-              <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-sky-500/15 text-sky-300">Antissim. + Irref.</span>
-            </div>
-            <div class="font-mono text-xs bg-slate-950 p-2 rounded-lg text-emerald-300 border border-slate-800">
-              ∀x,y ∈ A, (x,y) ∈ R → (y,x) ∉ R
-            </div>
-            <p class="text-xs text-slate-300 leading-relaxed">
-              <strong>No Grafo:</strong> Não há setas de ida e volta nem laços. Toda assimétrica é antissimétrica, mas a recíproca é falsa.
-            </p>
-          </div>
-
-          <div class="bg-slate-900/90 rounded-xl p-4 border border-slate-700/80 space-y-2">
-            <div class="flex items-center justify-between">
-              <h3 class="font-bold text-base text-sky-300">6. Transitiva</h3>
-              <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-sky-500/15 text-sky-300">Atalho direto</span>
-            </div>
-            <div class="font-mono text-xs bg-slate-950 p-2 rounded-lg text-emerald-300 border border-slate-800">
-              ((x,y) ∈ R ∧ (y,z) ∈ R) → (x,z) ∈ R
-            </div>
-            <p class="text-xs text-slate-300 leading-relaxed">
-              <strong>No Grafo:</strong> Sempre que houver caminho <span class="font-mono">x → y → z</span>, deve existir o atalho <span class="font-mono">x → z</span>.
-            </p>
+          <div class="flex flex-wrap gap-2">
+            <select id="sandbox-size" onchange="setSandboxSize(parseInt(this.value))" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white">
+              <option value="3">A = {1, 2, 3}</option>
+              <option value="4" selected>A = {1, 2, 3, 4}</option>
+            </select>
+            <button onclick="loadSandboxPreset('equivalence')" class="px-3 py-2 rounded-xl bg-purple-500/20 text-purple-200 border border-purple-500/40 text-xs font-bold">Equivalência</button>
+            <button onclick="loadSandboxPreset('partial')" class="px-3 py-2 rounded-xl bg-emerald-500/20 text-emerald-200 border border-emerald-500/40 text-xs font-bold">Ordem Parcial</button>
+            <button onclick="loadSandboxPreset('total')" class="px-3 py-2 rounded-xl bg-sky-500/20 text-sky-200 border border-sky-500/40 text-xs font-bold">Ordem Total</button>
+            <button onclick="loadSandboxPreset('empty')" class="px-3 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">Limpar</button>
           </div>
         </div>
 
-        <!-- Classificações Estruturais -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-          <div class="rounded-xl p-4 bg-purple-950/35 border border-purple-500/40 space-y-1.5">
-            <h4 class="font-bold text-sm text-purple-200">⚖️ Relação de Equivalência</h4>
-            <p class="text-xs text-slate-300 leading-relaxed">
-              <strong>Reflexiva + Simétrica + Transitiva</strong>. Agrupa os vértices do grafo em componentes totalmente interligadas (cliques com laços).
-            </p>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-6 space-y-3">
+            <div class="flex items-center justify-between">
+              <span id="sandbox-hint" class="text-xs font-bold text-sky-300">Clique em um vértice de origem</span>
+              <button id="sandbox-cancel" onclick="cancelSandboxOrigin()" class="hidden text-xs text-slate-400 underline">Cancelar</button>
+            </div>
+            <div class="bg-slate-950 rounded-2xl border-2 border-slate-700 p-3 flex justify-center">
+              <svg id="sandbox-svg" viewBox="0 0 380 300" class="w-full max-w-[390px] h-auto select-none"></svg>
+            </div>
+            <div id="sandbox-pairs" class="bg-slate-900 rounded-xl p-3 border border-slate-700 font-mono text-xs text-emerald-300">R = ∅</div>
           </div>
 
-          <div class="rounded-xl p-4 bg-emerald-950/35 border border-emerald-500/40 space-y-1.5">
-            <h4 class="font-bold text-sm text-emerald-200">🪜 Ordem Parcial</h4>
-            <p class="text-xs text-slate-300 leading-relaxed">
-              <strong>Reflexiva + Antissimétrica + Transitiva</strong>. Estabelece hierarquia sem ciclos entre vértices distintos.
-            </p>
+          <div class="lg:col-span-6 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-sm text-white">Diagnóstico Formal</h3>
+              <div id="sandbox-badges" class="flex flex-wrap gap-1.5"></div>
+            </div>
+            <div id="sandbox-report" class="space-y-2"></div>
           </div>
+        </div>
+      </div>
 
-          <div class="rounded-xl p-4 bg-sky-950/35 border border-sky-500/40 space-y-1.5">
-            <h4 class="font-bold text-sm text-sky-200">📏 Ordem Total</h4>
-            <p class="text-xs text-slate-300 leading-relaxed">
-              É uma <strong>Ordem Parcial</strong> onde todos os pares de elementos distintos são comparáveis (<span class="font-mono">(x,y)∈R</span> ou <span class="font-mono">(y,x)∈R</span> para todo <span class="font-mono">x ≠ y</span>).
-            </p>
-          </div>
+      <!-- Quadro-Resumo Teórico -->
+      <div class="chalk-panel rounded-2xl p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div class="bg-slate-900/90 p-4 rounded-xl border border-slate-700 space-y-1.5">
+          <h4 class="font-bold text-sm text-sky-300">1. Reflexiva • ∀x ∈ A, (x,x) ∈ R</h4>
+          <p class="text-xs text-slate-300">Todo vértice do dígrafo precisa possuir um laço próprio.</p>
+        </div>
+        <div class="bg-slate-900/90 p-4 rounded-xl border border-slate-700 space-y-1.5">
+          <h4 class="font-bold text-sm text-sky-300">2. Irreflexiva • ∀x ∈ A, (x,x) ∉ R</h4>
+          <p class="text-xs text-slate-300">Nenhum vértice pode possuir laço no dígrafo.</p>
+        </div>
+        <div class="bg-slate-900/90 p-4 rounded-xl border border-slate-700 space-y-1.5">
+          <h4 class="font-bold text-sm text-sky-300">3. Simétrica • (x,y)∈R → (y,x)∈R</h4>
+          <p class="text-xs text-slate-300">Toda seta entre vértices distintos exige a seta oposta de volta.</p>
+        </div>
+        <div class="bg-slate-900/90 p-4 rounded-xl border border-slate-700 space-y-1.5">
+          <h4 class="font-bold text-sm text-sky-300">4. Antissimétrica • (x,y)∧(y,x) → x=y</h4>
+          <p class="text-xs text-slate-300">Nunca há par de setas opostas entre vértices diferentes (laços são permitidos).</p>
+        </div>
+        <div class="bg-slate-900/90 p-4 rounded-xl border border-slate-700 space-y-1.5">
+          <h4 class="font-bold text-sm text-sky-300">5. Assimétrica • (x,y)∈R → (y,x)∉R</h4>
+          <p class="text-xs text-slate-300">Equivale a ser Antissimétrica e Irreflexiva ao mesmo tempo.</p>
+        </div>
+        <div class="bg-slate-900/90 p-4 rounded-xl border border-slate-700 space-y-1.5">
+          <h4 class="font-bold text-sm text-sky-300">6. Transitiva • (x,y)∧(y,z) → (x,z)∈R</h4>
+          <p class="text-xs text-slate-300">Todo caminho de 2 passos x → y → z exige o atalho direto x → z.</p>
         </div>
       </div>
     </section>
 
   </main>
 
-  <!-- SCRIPT PRINCIPAL: MOTOR DE 20 QUESTÕES ALEATÓRIAS, DÍGRAFOS SVG E PLACAR INDIVIDUAL -->
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, setDoc, getDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
+  <!-- =========================================================================
+       SCRIPT COMPLETO: MOTOR MATEMÁTICO + 20 QUESTÕES + PEERJS WEBRTC P2P
+       ========================================================================= -->
+  <script>
     // =========================================================================
-    // 1. CONSTANTES E MOTOR DE ANÁLISE DE RELAÇÕES BINÁRIAS
+    // 1. CONSTANTES DE CONFIGURAÇÃO & SENHA ÚNICA DO PROF. CARLÃO UNIFEI
     // =========================================================================
+    const PROFESSOR_NAME = 'Prof. Carlão UNIFEI';
+    const PROFESSOR_PASS = 'UNIFEI2026';
+    const PEER_PREFIX = 'unifei-carlao-discreta-';
     const TOTAL_QUESTIONS = 20;
 
-    const PROPERTIES_LIST = [
+    const PROPERTIES = [
       { id: 'reflexive',     label: 'Reflexiva',      formula: '∀x, (x,x) ∈ R' },
       { id: 'irreflexive',   label: 'Irreflexiva',    formula: '∀x, (x,x) ∉ R' },
       { id: 'symmetric',     label: 'Simétrica',      formula: '(x,y)∈R → (y,x)∈R' },
@@ -665,7 +683,10 @@
       { id: 'transitive',    label: 'Transitiva',     formula: '(x,y)∧(y,z) → (x,z)∈R' }
     ];
 
-    function analyzeGraphRelation(n, pairs) {
+    // =========================================================================
+    // 2. MOTOR FORMAL DE ANÁLISE DE RELAÇÕES BINÁRIAS EM DÍGRAFOS
+    // =========================================================================
+    function analyzeRelation(n, pairs) {
       const hasEdge = (u, v) => pairs.some(p => p[0] === u && p[1] === v);
       const nodes = Array.from({ length: n }, (_, i) => i + 1);
 
@@ -684,7 +705,6 @@
         violatingEdges: []
       };
 
-      // 1. Reflexiva e Irreflexiva
       const missingLoops = nodes.filter(x => !hasEdge(x, x));
       const existingLoops = nodes.filter(x => hasEdge(x, x));
 
@@ -694,102 +714,82 @@
       } else {
         res.reflexive = false;
         const m = missingLoops[0];
-        res.explanations.reflexive = `Falta o laço (${m},${m}) no vértice ${m} para ser reflexiva.`;
-        res.missingEdges.push([m, m, 'reflexive']);
+        res.explanations.reflexive = `Falta o laço (${m},${m}) no vértice ${m}.`;
+        res.missingEdges.push([m, m]);
       }
 
       if (existingLoops.length === 0) {
         res.irreflexive = true;
-        res.explanations.irreflexive = `Nenhum vértice possui laço no grafo.`;
+        res.explanations.irreflexive = `Nenhum vértice possui laço.`;
       } else {
         res.irreflexive = false;
         const e = existingLoops[0];
-        res.explanations.irreflexive = `Existe o laço (${e},${e}) no vértice ${e}, violando a irreflexividade.`;
-        res.violatingEdges.push([e, e, 'irreflexive']);
+        res.explanations.irreflexive = `Existe o laço (${e},${e}) no vértice ${e}.`;
+        res.violatingEdges.push([e, e]);
       }
 
-      // 2. Simétrica
       let symFail = null;
       for (const [u, v] of pairs) {
-        if (u !== v && !hasEdge(v, u)) {
-          symFail = [u, v];
-          break;
-        }
+        if (u !== v && !hasEdge(v, u)) { symFail = [u, v]; break; }
       }
       if (!symFail) {
         res.symmetric = true;
-        res.explanations.symmetric = `Toda seta x → y possui a seta oposta y → x.`;
+        res.explanations.symmetric = `Toda seta x → y tem a seta oposta y → x.`;
       } else {
         res.symmetric = false;
         const [u, v] = symFail;
-        res.explanations.symmetric = `Existe a seta ${u} → ${v}, mas falta a seta de volta (${v},${u}) para ser simétrica.`;
-        res.missingEdges.push([v, u, 'symmetric']);
+        res.explanations.symmetric = `Existe ${u} → ${v}, mas falta a volta (${v},${u}).`;
+        res.missingEdges.push([v, u]);
       }
 
-      // 3. Antissimétrica
       let antiFail = null;
       for (const [u, v] of pairs) {
-        if (u !== v && hasEdge(v, u)) {
-          antiFail = [u, v];
-          break;
-        }
+        if (u !== v && hasEdge(v, u)) { antiFail = [u, v]; break; }
       }
       if (!antiFail) {
         res.antisymmetric = true;
-        res.explanations.antisymmetric = `Não há setas de ida e volta entre vértices distintos.`;
+        res.explanations.antisymmetric = `Não há setas opostas entre vértices distintos.`;
       } else {
         res.antisymmetric = false;
         const [u, v] = antiFail;
-        res.explanations.antisymmetric = `Existem setas mútuas (${u},${v}) e (${v},${u}) entre vértices distintos (${u} ≠ ${v}).`;
-        res.violatingEdges.push([u, v, 'antisymmetric']);
-        res.violatingEdges.push([v, u, 'antisymmetric']);
+        res.explanations.antisymmetric = `Existem setas mútuas (${u},${v}) e (${v},${u}) com ${u} ≠ ${v}.`;
+        res.violatingEdges.push([u, v], [v, u]);
       }
 
-      // 4. Assimétrica
       if (res.antisymmetric && res.irreflexive) {
         res.asymmetric = true;
-        res.explanations.asymmetric = `É antissimétrica e não contém nenhum laço.`;
+        res.explanations.asymmetric = `É antissimétrica e não possui nenhum laço.`;
       } else {
         res.asymmetric = false;
-        if (!res.irreflexive) {
-          const e = existingLoops[0];
-          res.explanations.asymmetric = `Possui o laço (${e},${e}), o que impede ser assimétrica.`;
-        } else {
-          const [u, v] = antiFail;
-          res.explanations.asymmetric = `Possui setas opostas (${u},${v}) e (${v},${u}).`;
-        }
+        res.explanations.asymmetric = !res.irreflexive
+          ? `Possui o laço (${existingLoops[0]},${existingLoops[0]}).`
+          : `Possui setas opostas (${antiFail[0]},${antiFail[1]}) e (${antiFail[1]},${antiFail[0]}).`;
       }
 
-      // 5. Transitiva
       let transFail = null;
       for (const [x, y] of pairs) {
         for (const [y2, z] of pairs) {
-          if (y === y2 && !hasEdge(x, z)) {
-            transFail = [x, y, z];
-            break;
-          }
+          if (y === y2 && !hasEdge(x, z)) { transFail = [x, y, z]; break; }
         }
         if (transFail) break;
       }
       if (!transFail) {
         res.transitive = true;
-        res.explanations.transitive = `Para todo caminho x → y → z, o atalho direto x → z está presente.`;
+        res.explanations.transitive = `Todo caminho x → y → z possui o atalho x → z.`;
       } else {
         res.transitive = false;
         const [x, y, z] = transFail;
-        res.explanations.transitive = `Existe ${x} → ${y} e ${y} → ${z}, mas falta o atalho (${x},${z}) para ser transitiva.`;
-        res.missingEdges.push([x, z, 'transitive']);
+        res.explanations.transitive = `Existe ${x} → ${y} → ${z}, mas falta o atalho (${x},${z}).`;
+        res.missingEdges.push([x, z]);
       }
 
-      // Classificações Estruturais
       res.isEquivalence = res.reflexive && res.symmetric && res.transitive;
       res.isPartialOrder = res.reflexive && res.antisymmetric && res.transitive;
 
       let allComparable = true;
       for (let i = 0; i < nodes.length; i++) {
         for (let j = i + 1; j < nodes.length; j++) {
-          const u = nodes[i], v = nodes[j];
-          if (!hasEdge(u, v) && !hasEdge(v, u)) {
+          if (!hasEdge(nodes[i], nodes[j]) && !hasEdge(nodes[j], nodes[i])) {
             allComparable = false;
             break;
           }
@@ -801,87 +801,69 @@
     }
 
     // =========================================================================
-    // 2. GERADOR DE 20 PERGUNTAS ALEATÓRIAS BASEADAS EM IMAGENS DE GRAFOS
+    // 3. GERADOR DE 20 QUESTÕES ALEATÓRIAS BASEADAS EM IMAGENS DE DÍGRAFOS
     // =========================================================================
-    function generateSingleGraphQuestion(index) {
+    function generateQuestionItem(index) {
       const n = Math.random() < 0.5 ? 3 : 4;
       const nodes = Array.from({ length: n }, (_, i) => i + 1);
-      const pairSet = new Set();
-      const add = (u, v) => pairSet.add(`${u},${v}`);
+      const set = new Set();
+      const add = (u, v) => set.add(`${u},${v}`);
 
-      // Alterna entre 3 modalidades pedagógicas para variedade rica nas 20 questões:
-      // Mode 0: Identificação de Propriedades (Seleção Múltipla das 6 propriedades)
-      // Mode 1: Classificação Estrutural (Equivalência, Ordem Total, Ordem Parcial, Nenhuma)
-      // Mode 2: Contraexemplo Visual (Qual aresta/par está faltando no grafo para ter propriedade X?)
-      const modRoll = index % 3;
+      const mode = index % 3;
 
-      if (modRoll === 1) {
-        // --- MODO 1: CLASSIFICAÇÃO ESTRUTURAL ---
-        const structType = Math.floor(Math.random() * 4);
-        if (structType === 0) {
-          // Equivalência
+      if (mode === 1) {
+        // Classificação Estrutural
+        const pick = Math.floor(Math.random() * 4);
+        if (pick === 0) {
           nodes.forEach(x => add(x, x));
           add(1, 2); add(2, 1);
           if (n === 4) { add(3, 4); add(4, 3); }
-        } else if (structType === 1) {
-          // Ordem Total
+        } else if (pick === 1) {
           nodes.forEach(x => add(x, x));
-          for (let i = 1; i <= n; i++) {
-            for (let j = i + 1; j <= n; j++) add(i, j);
-          }
-        } else if (structType === 2) {
-          // Ordem Parcial (não total: 2 e 3 incomparáveis)
+          for (let i = 1; i <= n; i++) for (let j = i + 1; j <= n; j++) add(i, j);
+        } else if (pick === 2) {
           nodes.forEach(x => add(x, x));
           add(1, 2); add(1, 3);
           if (n === 4) { add(1, 4); add(2, 4); add(3, 4); }
         } else {
-          // Nenhuma das anteriores (ex: simétrica sem transitividade)
           nodes.forEach(x => add(x, x));
           add(1, 2); add(2, 1); add(2, 3); add(3, 2);
         }
 
-        const pairs = Array.from(pairSet).map(s => s.split(',').map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-        const analysis = analyzeGraphRelation(n, pairs);
-
+        const pairs = Array.from(set).map(s => s.split(',').map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+        const analysis = analyzeRelation(n, pairs);
         let correctKey = 'none';
         if (analysis.isEquivalence) correctKey = 'equivalence';
         else if (analysis.isTotalOrder) correctKey = 'total';
         else if (analysis.isPartialOrder) correctKey = 'partial';
 
-        const options = [
-          { key: 'equivalence', text: 'Relação de Equivalência (Reflexiva, Simétrica e Transitiva)' },
-          { key: 'total',       text: 'Ordem Total (Ordem Parcial onde todos os elementos são comparáveis)' },
-          { key: 'partial',     text: 'Ordem Parcial estritamente não-total (Reflexiva, Antissimétrica e Transitiva)' },
-          { key: 'none',        text: 'Nenhuma das classificações estruturais acima' }
-        ];
-
         return {
           number: index + 1,
           kind: 'structural',
-          kindLabel: 'Classificação Estrutural do Grafo',
-          enunciado: 'Analise a estrutura do grafo dirigido ao lado. Como esta relação R é classificada?',
-          hint: 'Selecione a classificação estrutural mais específica que descreve este dígrafo.',
+          kindLabel: 'Classificação Estrutural do Dígrafo',
+          enunciado: 'Observe a imagem do grafo dirigido. Como esta relação R é classificada?',
+          hint: 'Escolha a classificação estrutural mais específica satisfeita pelo grafo.',
           n,
           pairs,
           analysis,
-          options,
-          correctKey,
-          selectedOption: null,
-          selectedProps: [],
-          answered: false,
-          feedback: null
+          options: [
+            { key: 'equivalence', text: 'Relação de Equivalência (Reflexiva, Simétrica e Transitiva)' },
+            { key: 'total',       text: 'Ordem Total (Ordem Parcial onde todos os elementos são comparáveis)' },
+            { key: 'partial',     text: 'Ordem Parcial estritamente não-total (Reflexiva, Antissimétrica e Transitiva)' },
+            { key: 'none',        text: 'Nenhuma das classificações estruturais acima' }
+          ],
+          correctKey
         };
       }
 
-      if (modRoll === 2) {
-        // --- MODO 2: CONTRAEXEMPLO VISUAL (QUAL ARESTA FALTA NO GRAFO?) ---
-        const defectType = Math.floor(Math.random() * 3);
-        let targetPropLabel = '';
+      if (mode === 2) {
+        // Contraexemplo Visual (qual par falta adicionar ao grafo?)
+        const defect = Math.floor(Math.random() * 3);
+        let targetProp = '';
         let missingPair = [1, 1];
 
-        if (defectType === 0) {
-          // Quase Transitiva (falta 1 atalho)
-          targetPropLabel = 'Transitiva';
+        if (defect === 0) {
+          targetProp = 'Transitiva';
           add(1, 2); add(2, 3);
           if (n === 4 && Math.random() < 0.5) {
             add(3, 4); add(1, 3); add(2, 4);
@@ -889,26 +871,22 @@
           } else {
             missingPair = [1, 3];
           }
-        } else if (defectType === 1) {
-          // Quase Simétrica (falta 1 seta de volta)
-          targetPropLabel = 'Simétrica';
+        } else if (defect === 1) {
+          targetProp = 'Simétrica';
           nodes.forEach(x => { if (Math.random() < 0.5) add(x, x); });
-          add(1, 2); add(2, 1);
-          add(2, 3);
+          add(1, 2); add(2, 1); add(2, 3);
           missingPair = [3, 2];
         } else {
-          // Quase Reflexiva (falta exatamente 1 laço)
-          targetPropLabel = 'Reflexiva';
+          targetProp = 'Reflexiva';
           const omitted = nodes[Math.floor(Math.random() * n)];
           nodes.forEach(x => { if (x !== omitted) add(x, x); });
           add(1, 2);
           missingPair = [omitted, omitted];
         }
 
-        const pairs = Array.from(pairSet).map(s => s.split(',').map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-        const analysis = analyzeGraphRelation(n, pairs);
+        const pairs = Array.from(set).map(s => s.split(',').map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+        const analysis = analyzeRelation(n, pairs);
 
-        // Gera 3 distratores que não estão em pairs e são diferentes de missingPair
         const distractors = [];
         for (const u of nodes) {
           for (const v of nodes) {
@@ -917,108 +895,86 @@
             }
           }
         }
-        // Embaralha distratores
         distractors.sort(() => Math.random() - 0.5);
-        const chosenDistractors = distractors.slice(0, 3);
 
-        const rawOpts = [
-          { key: `${missingPair[0]},${missingPair[1]}`, pair: missingPair, text: `Adicionar a aresta (${missingPair[0]}, ${missingPair[1]}) ${missingPair[0] === missingPair[1] ? '(laço no vértice ' + missingPair[0] + ')' : '(' + missingPair[0] + ' → ' + missingPair[1] + ')'}` },
-          ...chosenDistractors.map(d => ({
+        const options = [
+          {
+            key: `${missingPair[0]},${missingPair[1]}`,
+            text: `Adicionar o par (${missingPair[0]}, ${missingPair[1]}) ${missingPair[0] === missingPair[1] ? '(laço em ' + missingPair[0] + ')' : '(' + missingPair[0] + ' → ' + missingPair[1] + ')'}`
+          },
+          ...distractors.slice(0, 3).map(d => ({
             key: `${d[0]},${d[1]}`,
-            pair: d,
-            text: `Adicionar a aresta (${d[0]}, ${d[1]}) ${d[0] === d[1] ? '(laço no vértice ' + d[0] + ')' : '(' + d[0] + ' → ' + d[1] + ')'}`
+            text: `Adicionar o par (${d[0]}, ${d[1]}) ${d[0] === d[1] ? '(laço em ' + d[0] + ')' : '(' + d[0] + ' → ' + d[1] + ')'}`
           }))
         ].sort(() => Math.random() - 0.5);
 
         return {
           number: index + 1,
           kind: 'counterexample',
-          kindLabel: 'Contraexemplo Visual no Grafo',
-          enunciado: `O grafo ao lado NÃO é ${targetPropLabel}. Qual aresta precisa ser adicionada para torná-lo uma relação ${targetPropLabel}?`,
-          hint: 'Observe atentamente os caminhos e laços do dígrafo e escolha a aresta faltante.',
+          kindLabel: 'Contraexemplo Visual no Dígrafo',
+          enunciado: `O grafo ao lado NÃO é ${targetProp}. Qual aresta falta adicionar para torná-lo ${targetProp}?`,
+          hint: 'Analise os laços e setas do grafo para identificar o par faltante.',
           n,
           pairs,
           analysis,
-          targetPropLabel,
+          targetProp,
           missingPair,
-          options: rawOpts,
-          correctKey: `${missingPair[0]},${missingPair[1]}`,
-          selectedOption: null,
-          selectedProps: [],
-          answered: false,
-          feedback: null
+          options,
+          correctKey: `${missingPair[0]},${missingPair[1]}`
         };
       }
 
-      // --- MODO 0: IDENTIFICAÇÃO COMPLETA DE PROPRIEDADES NO GRAFO ---
-      const pattern = Math.floor(Math.random() * 6);
+      // Modo 0: Identificação das Propriedades
+      const pattern = Math.floor(Math.random() * 5);
       if (pattern === 0) {
-        // Irreflexiva, Assimétrica e Transitiva (DAG estrito)
         add(1, 2); add(2, 3); add(1, 3);
-        if (n === 4) { add(1, 4); }
+        if (n === 4) add(1, 4);
       } else if (pattern === 1) {
-        // Reflexiva e Simétrica, mas não Transitiva
         nodes.forEach(x => add(x, x));
-        add(1, 2); add(2, 1);
-        add(2, 3); add(3, 2);
+        add(1, 2); add(2, 1); add(2, 3); add(3, 2);
       } else if (pattern === 2) {
-        // Reflexiva, Antissimétrica e Transitiva
         nodes.forEach(x => add(x, x));
         add(1, 2); add(2, 3); add(1, 3);
       } else if (pattern === 3) {
-        // Apenas alguns laços (nem reflexiva nem irreflexiva), antissimétrica
         add(1, 1); add(2, 3);
         if (n === 4) add(3, 4);
-      } else if (pattern === 4) {
-        // Simétrica e Irreflexiva (grafo não-direcionado sem laços)
-        add(1, 2); add(2, 1);
-        if (n === 4) { add(3, 4); add(4, 3); }
       } else {
-        // Aleatória controlada
         for (const u of nodes) {
           for (const v of nodes) {
-            if (Math.random() < 0.27) add(u, v);
+            if (Math.random() < 0.28) add(u, v);
           }
         }
       }
 
-      const pairs = Array.from(pairSet).map(s => s.split(',').map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-      const analysis = analyzeGraphRelation(n, pairs);
+      const pairs = Array.from(set).map(s => s.split(',').map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const analysis = analyzeRelation(n, pairs);
 
       return {
         number: index + 1,
         kind: 'properties',
-        kindLabel: 'Análise de Propriedades no Grafo',
+        kindLabel: 'Identificação de Propriedades no Grafo',
         enunciado: 'Observe a imagem do grafo dirigido ao lado. Quais propriedades esta relação R satisfaz?',
-        hint: 'Marque TODAS as propriedades válidas para este grafo (ou nenhuma se nenhuma se aplicar).',
+        hint: 'Marque TODAS as propriedades válidas para este grafo (ou nenhuma caso não satisfaça nenhuma).',
         n,
         pairs,
         analysis,
         options: [],
-        correctKey: null,
-        selectedOption: null,
-        selectedProps: [],
-        answered: false,
-        feedback: null
+        correctKey: null
       };
     }
 
-    function generateBatteryOf20Questions() {
-      const list = [];
-      for (let i = 0; i < TOTAL_QUESTIONS; i++) {
-        list.push(generateSingleGraphQuestion(i));
-      }
-      return list;
+    function create20QuestionsBattery() {
+      return Array.from({ length: TOTAL_QUESTIONS }, (_, i) => generateQuestionItem(i));
     }
 
     // =========================================================================
-    // 3. RENDERIZADOR DE IMAGENS DE GRAFOS (DÍGRAFOS SVG DE ALTA NITIDEZ)
+    // 4. RENDERIZADOR SVG DE DÍGRAFOS (ALTA NITIDEZ PARA PROJETOR E CELULAR)
     // =========================================================================
-    function renderDigraphSVG(svgEl, n, pairs, opts = {}) {
+    function renderDigraph(svgEl, n, pairs, opts = {}) {
       const {
         selectedNode = null,
         interactive = false,
-        onNodeClick = null,
+        onVertexClick = null,
         missingEdges = [],
         violatingEdges = []
       } = opts;
@@ -1027,72 +983,62 @@
       const height = 300;
       const cx = width / 2;
       const cy = height / 2 + 5;
-      const orbitRadius = n === 3 ? 88 : 96;
-      const nodeRadius = 22;
+      const radius = n === 3 ? 88 : 96;
+      const nodeR = 22;
 
       const coords = {};
       for (let i = 1; i <= n; i++) {
-        const angle = -Math.PI / 2 + ((i - 1) * 2 * Math.PI) / n;
+        const ang = -Math.PI / 2 + ((i - 1) * 2 * Math.PI) / n;
         coords[i] = {
-          x: cx + orbitRadius * Math.cos(angle),
-          y: cy + orbitRadius * Math.sin(angle)
+          x: cx + radius * Math.cos(ang),
+          y: cy + radius * Math.sin(ang)
         };
       }
 
-      const hasPair = (arr, u, v) => arr.some(e => e[0] === u && e[1] === v);
+      const hasPair = (list, u, v) => list.some(p => p[0] === u && p[1] === v);
 
-      let markup = `
+      let svg = `
         <defs>
-          <marker id="mk-normal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+          <marker id="arr-norm" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
             <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#38bdf8" />
           </marker>
-          <marker id="mk-missing" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <marker id="arr-miss" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
             <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#fbbf24" />
           </marker>
-          <marker id="mk-violating" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+          <marker id="arr-viol" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
             <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#f43f5e" />
           </marker>
         </defs>
       `;
 
-      const edgesToRender = [];
+      const edges = [];
       pairs.forEach(([u, v]) => {
-        edgesToRender.push({
-          u, v,
-          style: hasPair(violatingEdges, u, v) ? 'violating' : 'normal'
-        });
+        edges.push({ u, v, kind: hasPair(violatingEdges, u, v) ? 'viol' : 'norm' });
       });
       missingEdges.forEach(([u, v]) => {
-        if (!hasPair(pairs, u, v)) {
-          edgesToRender.push({ u, v, style: 'missing' });
-        }
+        if (!hasPair(pairs, u, v)) edges.push({ u, v, kind: 'miss' });
       });
 
-      edgesToRender.forEach(({ u, v, style }) => {
-        const color = style === 'missing' ? '#fbbf24' : (style === 'violating' ? '#f43f5e' : '#38bdf8');
-        const dash = style === 'missing' ? 'stroke-dasharray="6,4"' : '';
-        const marker = `url(#mk-${style})`;
+      edges.forEach(({ u, v, kind }) => {
+        const color = kind === 'miss' ? '#fbbf24' : (kind === 'viol' ? '#f43f5e' : '#38bdf8');
+        const dash = kind === 'miss' ? 'stroke-dasharray="6,4"' : '';
+        const marker = `url(#arr-${kind})`;
 
         if (u === v) {
-          // Laço externo ao polígono
           const p = coords[u];
-          const outAngle = Math.atan2(p.y - cy, p.x - cx);
-          const spread = 0.52;
-          const sx = p.x + nodeRadius * Math.cos(outAngle - spread);
-          const sy = p.y + nodeRadius * Math.sin(outAngle - spread);
-          const ex = p.x + (nodeRadius + 2) * Math.cos(outAngle + spread);
-          const ey = p.y + (nodeRadius + 2) * Math.sin(outAngle + spread);
+          const outAng = Math.atan2(p.y - cy, p.x - cx);
+          const sp = 0.52;
+          const sx = p.x + nodeR * Math.cos(outAng - sp);
+          const sy = p.y + nodeR * Math.sin(outAng - sp);
+          const ex = p.x + (nodeR + 2) * Math.cos(outAng + sp);
+          const ey = p.y + (nodeR + 2) * Math.sin(outAng + sp);
+          const reach = 50;
+          const c1x = p.x + reach * Math.cos(outAng - 0.68);
+          const c1y = p.y + reach * Math.sin(outAng - 0.68);
+          const c2x = p.x + reach * Math.cos(outAng + 0.68);
+          const c2y = p.y + reach * Math.sin(outAng + 0.68);
 
-          const loopReach = 50;
-          const c1x = p.x + loopReach * Math.cos(outAngle - 0.68);
-          const c1y = p.y + loopReach * Math.sin(outAngle - 0.68);
-          const c2x = p.x + loopReach * Math.cos(outAngle + 0.68);
-          const c2y = p.y + loopReach * Math.sin(outAngle + 0.68);
-
-          markup += `
-            <path d="M ${sx.toFixed(1)} ${sy.toFixed(1)} C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${ex.toFixed(1)} ${ey.toFixed(1)}"
-              fill="none" stroke="${color}" stroke-width="2.6" ${dash} marker-end="${marker}" />
-          `;
+          svg += `<path d="M ${sx.toFixed(1)} ${sy.toFixed(1)} C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" stroke="${color}" stroke-width="2.6" ${dash} marker-end="${marker}" />`;
         } else {
           const p1 = coords[u];
           const p2 = coords[v];
@@ -1102,915 +1048,1170 @@
           const ux = dx / dist;
           const uy = dy / dist;
 
-          // Curva arestas bidirecionais para nunca se sobreporem
-          const hasOpposite = edgesToRender.some(e => e.u === v && e.v === u);
-          const offset = hasOpposite ? 24 : 0;
+          const hasOpp = edges.some(e => e.u === v && e.v === u);
+          const off = hasOpp ? 24 : 0;
+          const midX = (p1.x + p2.x) / 2 + (-uy) * off;
+          const midY = (p1.y + p2.y) / 2 + ux * off;
 
-          const nx = -uy;
-          const ny = ux;
-          const midX = (p1.x + p2.x) / 2 + nx * offset;
-          const midY = (p1.y + p2.y) / 2 + ny * offset;
+          const a1 = Math.atan2(midY - p1.y, midX - p1.x);
+          const a2 = Math.atan2(midY - p2.y, midX - p2.x);
 
-          const aStart = Math.atan2(midY - p1.y, midX - p1.x);
-          const aEnd = Math.atan2(midY - p2.y, midX - p2.x);
+          const sx = p1.x + nodeR * Math.cos(a1);
+          const sy = p1.y + nodeR * Math.sin(a1);
+          const ex = p2.x + (nodeR + 2.5) * Math.cos(a2);
+          const ey = p2.y + (nodeR + 2.5) * Math.sin(a2);
 
-          const sx = p1.x + nodeRadius * Math.cos(aStart);
-          const sy = p1.y + nodeRadius * Math.sin(aStart);
-          const ex = p2.x + (nodeRadius + 2.5) * Math.cos(aEnd);
-          const ey = p2.y + (nodeRadius + 2.5) * Math.sin(aEnd);
-
-          markup += `
-            <path d="M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${midX.toFixed(1)} ${midY.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}"
-              fill="none" stroke="${color}" stroke-width="2.6" ${dash} marker-end="${marker}" />
-          `;
+          svg += `<path d="M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${midX.toFixed(1)} ${midY.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" stroke="${color}" stroke-width="2.6" ${dash} marker-end="${marker}" />`;
         }
       });
 
-      // Vértices numerados
       for (let i = 1; i <= n; i++) {
         const p = coords[i];
-        const isSel = selectedNode === i;
-        markup += `
-          <g class="svg-node" data-vertex="${i}">
-            <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${nodeRadius}"
-              fill="${isSel ? '#0284c7' : '#1e293b'}"
-              stroke="${isSel ? '#fbbf24' : '#38bdf8'}"
-              stroke-width="${isSel ? '3.5' : '2.5'}" />
+        const sel = selectedNode === i;
+        svg += `
+          <g class="svg-vertex" data-v="${i}">
+            <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${nodeR}"
+              fill="${sel ? '#4f46e5' : '#1e293b'}"
+              stroke="${sel ? '#fbbf24' : '#38bdf8'}"
+              stroke-width="${sel ? '3.5' : '2.5'}" />
             <text x="${p.x.toFixed(1)}" y="${(p.y + 5).toFixed(1)}" text-anchor="middle"
-              fill="#f8fafc" font-family="JetBrains Mono, monospace" font-weight="700" font-size="15">${i}</text>
+              fill="#f8fafc" font-family="JetBrains Mono, monospace" font-weight="800" font-size="15">${i}</text>
           </g>
         `;
       }
 
-      svgEl.innerHTML = markup;
+      svgEl.innerHTML = svg;
 
-      if (interactive && onNodeClick) {
-        svgEl.querySelectorAll('.svg-node').forEach(nodeEl => {
-          nodeEl.addEventListener('click', () => {
-            onNodeClick(parseInt(nodeEl.getAttribute('data-vertex')));
-          });
+      if (interactive && onVertexClick) {
+        svgEl.querySelectorAll('.svg-vertex').forEach(el => {
+          el.addEventListener('click', () => onVertexClick(parseInt(el.getAttribute('data-v'))));
         });
       }
     }
 
-    function formatPairsSet(pairs) {
-      if (pairs.length === 0) return 'R = ∅ (Relação Vazia)';
-      return `R = { ${pairs.map(p => `(${p[0]},${p[1]})`).join(', ')} }`;
+    function formatPairs(pairs) {
+      return pairs.length === 0 ? 'R = ∅ (Vazia)' : `R = { ${pairs.map(p => `(${p[0]},${p[1]})`).join(', ')} }`;
     }
 
     // =========================================================================
-    // 4. ESTADO DA ARENA INDIVIDUAL (SEM EQUIPES) + FIREBASE OPCIONAL
+    // 5. UTILITÁRIOS DE NAVEGAÇÃO & TOASTS
     // =========================================================================
-    let participationMode = 'local';
-    let localStudentNames = ['Ana Beatriz', 'Carlos Eduardo', 'Mariana Lima'];
-    let showPairsHelper = true;
-
-    let arena = {
-      active: false,
-      mode: 'local',
-      roomCode: null,
-      students: [], // { id, name, score, streak, correctAnswers, totalAnswered }
-      questions: [], // Array fixo de 20 questões aleatórias
-      currentQuestionIdx: 0
-    };
-
-    // Firebase Setup
-    let db = null;
-    let auth = null;
-    let currentUser = null;
-    let roomUnsub = null;
-    const appId = typeof __app_id !== 'undefined' ? __app_id : 'prof-discreta-individual-20q';
-
-    async function bootFirebase() {
-      try {
-        if (typeof __firebase_config !== 'undefined') {
-          const config = JSON.parse(__firebase_config);
-          const app = initializeApp(config);
-          auth = getAuth(app);
-          db = getFirestore(app);
-          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-            await signInWithCustomToken(auth, __initial_auth_token);
-          } else {
-            await signInAnonymously(auth);
-          }
-          onAuthStateChanged(auth, (u) => { currentUser = u; });
-        }
-      } catch (e) {
-        console.warn('Modo online opcional não inicializado:', e);
-      }
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toast-container');
+      const colors = {
+        info: 'bg-slate-900 border-sky-500 text-sky-200',
+        success: 'bg-slate-900 border-emerald-500 text-emerald-200',
+        warn: 'bg-slate-900 border-amber-500 text-amber-200',
+        error: 'bg-slate-900 border-rose-500 text-rose-200'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs font-bold animate-pop ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s';
+        setTimeout(() => el.remove(), 250);
+      }, 3200);
     }
-    bootFirebase();
 
-    // =========================================================================
-    // 5. NAVEGAÇÃO E TOASTS
-    // =========================================================================
-    window.switchTab = function(tabName) {
-      ['arena', 'explorer', 'guide'].forEach(t => {
-        document.getElementById(`tab-${t}`).classList.add('hidden');
-        const btn = document.getElementById(`nav-${t}`);
-        btn.classList.remove('bg-sky-600', 'text-white', 'shadow-md', 'shadow-sky-600/25', 'font-bold');
+    function switchView(view) {
+      ['student', 'host', 'solo', 'guide'].forEach(v => {
+        document.getElementById(`view-${v}`).classList.add('hidden');
+        const btn = document.getElementById(`nav-${v}`);
+        btn.classList.remove('bg-indigo-600', 'text-white', 'shadow-md', 'shadow-indigo-600/25', 'font-bold');
         btn.classList.add('text-slate-300', 'font-semibold');
       });
 
-      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
-      const activeBtn = document.getElementById(`nav-${tabName}`);
-      activeBtn.classList.add('bg-sky-600', 'text-white', 'shadow-md', 'shadow-sky-600/25', 'font-bold');
-      activeBtn.classList.remove('text-slate-300', 'font-semibold');
+      document.getElementById(`view-${view}`).classList.remove('hidden');
+      const active = document.getElementById(`nav-${view}`);
+      active.classList.add('bg-indigo-600', 'text-white', 'shadow-md', 'shadow-indigo-600/25', 'font-bold');
+      active.classList.remove('text-slate-300', 'font-semibold');
 
-      if (tabName === 'explorer') renderExplorer();
-    };
-
-    function notify(msg, tone = 'info') {
-      const box = document.getElementById('toast-container');
-      const styles = {
-        info: 'bg-slate-900 border-sky-500/70 text-sky-200',
-        success: 'bg-slate-900 border-emerald-500/70 text-emerald-200',
-        warn: 'bg-slate-900 border-amber-500/70 text-amber-200',
-        error: 'bg-slate-900 border-rose-500/70 text-rose-200'
-      };
-      const div = document.createElement('div');
-      div.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs font-bold animate-pop ${styles[tone] || styles.info}`;
-      div.textContent = msg;
-      box.appendChild(div);
-      setTimeout(() => {
-        div.style.opacity = '0';
-        div.style.transition = 'opacity 0.25s';
-        setTimeout(() => div.remove(), 250);
-      }, 3000);
+      if (view === 'guide') renderSandbox();
     }
 
-    // =========================================================================
-    // 6. SETUP DE ALUNOS INDIVIDUAIS (2 A 8 ALUNOS, ZERO EQUIPES)
-    // =========================================================================
-    window.selectParticipationMode = function(mode) {
-      participationMode = mode;
-      const bLocal = document.getElementById('btn-mode-local');
-      const bOnline = document.getElementById('btn-mode-online');
-      const pLocal = document.getElementById('panel-local-setup');
-      const pOnline = document.getElementById('panel-online-setup');
-
-      if (mode === 'local') {
-        bLocal.className = 'p-3.5 rounded-xl border-2 border-sky-500 bg-sky-500/15 text-left transition-all';
-        bOnline.className = 'p-3.5 rounded-xl border border-slate-700 bg-slate-900/70 hover:border-slate-500 text-left transition-all';
-        pLocal.classList.remove('hidden');
-        pOnline.classList.add('hidden');
-      } else {
-        bOnline.className = 'p-3.5 rounded-xl border-2 border-emerald-500 bg-emerald-500/15 text-left transition-all';
-        bLocal.className = 'p-3.5 rounded-xl border border-slate-700 bg-slate-900/70 hover:border-slate-500 text-left transition-all';
-        pOnline.classList.remove('hidden');
-        pLocal.classList.add('hidden');
+    // Detecta parâmetro ?sala=CODIGO na URL para entrada rápida do aluno
+    window.addEventListener('DOMContentLoaded', () => {
+      const params = new URLSearchParams(window.location.search);
+      const salaParam = params.get('sala');
+      if (salaParam) {
+        document.getElementById('stu-room-code-input').value = salaParam.toUpperCase();
+        switchView('student');
+        showToast(`Código da sala ${salaParam.toUpperCase()} preenchido via link!`, 'info');
       }
+      initSoloTraining();
+      renderSandbox();
+    });
+
+    // =========================================================================
+    // 6. LÓGICA DO HOST: PROF. CARLÃO UNIFEI (SENHA ÚNICA + PEERJS SERVER)
+    // =========================================================================
+    let hostState = {
+      unlocked: false,
+      peer: null,
+      roomCode: '',
+      connections: {}, // peerId -> DataConnection
+      students: {},    // studentId -> { id, name, score, streak, correct, answeredTotal, online, currentSubmission }
+      phase: 'lobby',  // 'lobby' | 'question' | 'revealed' | 'podium'
+      questions: [],
+      qIndex: 0,
+      roundStartTime: 0
     };
 
-    function renderStudentInputs() {
-      const grid = document.getElementById('students-inputs-grid');
-      grid.innerHTML = localStudentNames.map((name, i) => `
-        <div class="flex items-center gap-2 bg-slate-950 border border-slate-700/80 rounded-xl px-3 py-2">
-          <span class="w-6 h-6 rounded-lg bg-sky-500/20 text-sky-300 font-mono text-xs font-bold flex items-center justify-center">${i + 1}</span>
-          <input type="text" value="${name}" onchange="updateStudentName(${i}, this.value)" placeholder="Nome do Aluno ${i + 1}" maxlength="22"
-            class="flex-1 bg-transparent text-sm text-white focus:outline-none" />
-          ${localStudentNames.length > 2 ? `
-            <button onclick="removeStudentField(${i})" class="text-slate-500 hover:text-rose-400 text-xs px-1" title="Remover aluno">✕</button>
-          ` : ''}
-        </div>
-      `).join('');
-
-      const addBtn = document.getElementById('btn-add-student');
-      addBtn.disabled = localStudentNames.length >= 8;
-      addBtn.classList.toggle('opacity-40', localStudentNames.length >= 8);
+    function toggleHostPwdVisibility() {
+      const inp = document.getElementById('host-password-input');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
     }
 
-    window.updateStudentName = function(idx, val) {
-      localStudentNames[idx] = val.trim() || `Aluno ${idx + 1}`;
-    };
+    function unlockHostPanel() {
+      const val = document.getElementById('host-password-input').value.trim();
+      const errEl = document.getElementById('host-auth-error');
 
-    window.addStudentField = function() {
-      if (localStudentNames.length >= 8) return;
-      const sampleNames = ['Pedro Henrique', 'Julia Martins', 'Rafael Alves', 'Camila Rocha', 'Thiago Souza'];
-      localStudentNames.push(sampleNames[localStudentNames.length - 3] || `Aluno ${localStudentNames.length + 1}`);
-      renderStudentInputs();
-    };
-
-    window.removeStudentField = function(idx) {
-      if (localStudentNames.length <= 2) return;
-      localStudentNames.splice(idx, 1);
-      renderStudentInputs();
-    };
-
-    renderStudentInputs();
-
-    // =========================================================================
-    // 7. INICIAR PARTIDA INDIVIDUAL (LOCAL E ONLINE)
-    // =========================================================================
-    window.startLocalArena = function() {
-      const students = localStudentNames.map((name, idx) => ({
-        id: `stu_${idx}`,
-        name: name.trim() || `Aluno ${idx + 1}`,
-        score: 0,
-        streak: 0,
-        correctAnswers: 0,
-        totalAnswered: 0
-      }));
-
-      arena = {
-        active: true,
-        mode: 'local',
-        roomCode: null,
-        students,
-        questions: generateBatteryOf20Questions(),
-        currentQuestionIdx: 0
-      };
-
-      document.getElementById('arena-setup').classList.add('hidden');
-      document.getElementById('arena-podium').classList.add('hidden');
-      document.getElementById('arena-playing').classList.remove('hidden');
-      document.getElementById('online-room-tag').classList.add('hidden');
-
-      renderArenaScreen();
-    };
-
-    window.createOnlineArena = async function() {
-      if (!db || !currentUser) {
-        notify('Sala online indisponível neste ambiente. Use o Modo Sala Local!', 'warn');
-        return;
-      }
-      const studentName = document.getElementById('online-student-name').value.trim() || 'Aluno Anfitrião';
-      const code = Math.random().toString(36).substring(2, 7).toUpperCase();
-
-      const payload = {
-        active: true,
-        mode: 'online',
-        roomCode: code,
-        students: [{
-          id: currentUser.uid,
-          name: studentName,
-          score: 0,
-          streak: 0,
-          correctAnswers: 0,
-          totalAnswered: 0
-        }],
-        questions: JSON.stringify(generateBatteryOf20Questions()),
-        currentQuestionIdx: 0
-      };
-
-      try {
-        const ref = doc(db, 'artifacts', appId, 'public', 'data', 'individual_rooms', code);
-        await setDoc(ref, payload);
-        subscribeOnlineRoom(code);
-        notify(`Sala ${code} criada! Compartilhe com os alunos.`, 'success');
-      } catch (err) {
-        notify('Erro ao criar sala online.', 'error');
-      }
-    };
-
-    window.joinOnlineArena = async function() {
-      if (!db || !currentUser) {
-        notify('Sala online indisponível neste ambiente. Use o Modo Sala Local!', 'warn');
-        return;
-      }
-      const code = document.getElementById('online-code-input').value.trim().toUpperCase();
-      const studentName = document.getElementById('online-student-name').value.trim() || 'Aluno Convidado';
-      if (code.length < 4) {
-        notify('Informe o código válido da sala.', 'warn');
+      if (val !== PROFESSOR_PASS) {
+        errEl.classList.remove('hidden');
+        showToast('Senha incorreta! Acesso exclusivo do Prof. Carlão UNIFEI.', 'error');
         return;
       }
 
-      try {
-        const ref = doc(db, 'artifacts', appId, 'public', 'data', 'individual_rooms', code);
-        const snap = await getDoc(ref);
-        if (!snap.exists()) {
-          notify('Sala não encontrada.', 'error');
-          return;
-        }
-        const data = snap.data();
-        if (!data.students.some(s => s.id === currentUser.uid)) {
-          const updated = [...data.students, {
-            id: currentUser.uid,
-            name: studentName,
-            score: 0,
-            streak: 0,
-            correctAnswers: 0,
-            totalAnswered: 0
-          }];
-          await updateDoc(ref, { students: updated });
-        }
-        subscribeOnlineRoom(code);
-        notify(`Conectado à sala ${code}!`, 'success');
-      } catch (err) {
-        notify('Não foi possível entrar na sala.', 'error');
-      }
-    };
+      errEl.classList.add('hidden');
+      hostState.unlocked = true;
+      document.getElementById('host-auth-gate').classList.add('hidden');
+      document.getElementById('host-dashboard').classList.remove('hidden');
 
-    function subscribeOnlineRoom(code) {
-      if (roomUnsub) roomUnsub();
-      const ref = doc(db, 'artifacts', appId, 'public', 'data', 'individual_rooms', code);
-      roomUnsub = onSnapshot(ref, (snap) => {
-        if (!snap.exists()) return;
-        const data = snap.data();
-        arena = {
-          ...data,
-          questions: typeof data.questions === 'string' ? JSON.parse(data.questions) : data.questions
-        };
-
-        document.getElementById('arena-setup').classList.add('hidden');
-        document.getElementById('online-room-tag').classList.remove('hidden');
-        document.getElementById('online-room-tag').textContent = `Sala: ${code}`;
-
-        if (!arena.active) {
-          renderFinalPodium();
-        } else {
-          document.getElementById('arena-podium').classList.add('hidden');
-          document.getElementById('arena-playing').classList.remove('hidden');
-          renderArenaScreen();
-        }
-      }, (err) => console.error(err));
+      initHostPeerRoom();
     }
 
-    async function pushOnlineSync() {
-      if (arena.mode !== 'online' || !db || !arena.roomCode) return;
-      const ref = doc(db, 'artifacts', appId, 'public', 'data', 'individual_rooms', arena.roomCode);
-      await updateDoc(ref, {
-        active: arena.active,
-        students: arena.students,
-        questions: JSON.stringify(arena.questions),
-        currentQuestionIdx: arena.currentQuestionIdx
+    function initHostPeerRoom() {
+      if (hostState.peer) {
+        try { hostState.peer.destroy(); } catch (e) {}
+      }
+
+      const randDigits = Math.floor(1000 + Math.random() * 9000);
+      const shortCode = `CARLAO-${randDigits}`;
+      const fullPeerId = `${PEER_PREFIX}${shortCode}`;
+
+      hostState.roomCode = shortCode;
+      document.getElementById('host-room-code-display').textContent = shortCode;
+      document.getElementById('host-lobby-code-inline').textContent = shortCode;
+
+      const peer = new Peer(fullPeerId, { debug: 1 });
+      hostState.peer = peer;
+
+      peer.on('open', () => {
+        document.getElementById('host-peer-status-dot').className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+        document.getElementById('host-peer-status-text').textContent = 'Sala P2P Ativa • Pronta para alunos';
+        showToast(`Sala ${shortCode} criada pelo ${PROFESSOR_NAME}!`, 'success');
+      });
+
+      peer.on('connection', (conn) => {
+        conn.on('open', () => {
+          hostState.connections[conn.peer] = conn;
+          // Envia imediatamente o estado atual para o aluno recém-conectado
+          sendStateToSingleStudent(conn);
+        });
+
+        conn.on('data', (payload) => {
+          handleHostIncomingData(conn, payload);
+        });
+
+        conn.on('close', () => {
+          delete hostState.connections[conn.peer];
+          Object.values(hostState.students).forEach(s => {
+            if (s.peerId === conn.peer) s.online = false;
+          });
+          renderHostUI();
+          broadcastHostState();
+        });
+      });
+
+      peer.on('error', (err) => {
+        console.error('PeerJS Host Error:', err);
+        document.getElementById('host-peer-status-dot').className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+        document.getElementById('host-peer-status-text').textContent = `Aviso WebRTC: ${err.type}`;
       });
     }
 
-    // =========================================================================
-    // 8. RENDERIZAÇÃO DO PLACAR AO VIVO (DESTAQUE DO 1º LUGAR) E DA QUESTÃO
-    // =========================================================================
-    window.togglePairsHelper = function() {
-      showPairsHelper = !showPairsHelper;
-      const box = document.getElementById('pairs-helper-box');
-      const btn = document.getElementById('btn-toggle-pairs');
-      box.classList.toggle('hidden', !showPairsHelper);
-      btn.textContent = showPairsHelper ? '👁️ Ocultar Pares R' : '👁️ Mostrar Pares R';
-    };
+    function handleHostIncomingData(conn, data) {
+      if (!data || !data.type) return;
 
-    function renderLiveScoreboard() {
-      const board = document.getElementById('live-scoreboard');
-      const currentStudent = arena.students[arena.currentQuestionIdx % arena.students.length];
+      if (data.type === 'JOIN_STUDENT') {
+        const studentId = data.studentId || conn.peer;
+        const cleanName = (data.name || 'Aluno').trim().slice(0, 28);
 
-      // Ordena alunos individualmente por pontuação
-      const ranked = [...arena.students].sort((a, b) => b.score - a.score || b.correctAnswers - a.correctAnswers);
-      const highestScore = ranked[0]?.score ?? 0;
+        if (!hostState.students[studentId]) {
+          hostState.students[studentId] = {
+            id: studentId,
+            peerId: conn.peer,
+            name: cleanName,
+            score: 0,
+            streak: 0,
+            correct: 0,
+            answeredTotal: 0,
+            online: true,
+            currentSubmission: null
+          };
+          showToast(`${cleanName} entrou na sala!`, 'success');
+        } else {
+          // Reconexão mantendo pontuação individual
+          hostState.students[studentId].peerId = conn.peer;
+          hostState.students[studentId].name = cleanName;
+          hostState.students[studentId].online = true;
+          showToast(`${cleanName} reconectou!`, 'info');
+        }
 
-      board.innerHTML = ranked.map((stu, idx) => {
-        const isFirstPlace = stu.score > 0 && stu.score === highestScore;
-        const isHisTurn = currentStudent && stu.id === currentStudent.id;
+        renderHostUI();
+        broadcastHostState();
+      }
+
+      if (data.type === 'SUBMIT_ANSWER') {
+        if (hostState.phase !== 'question') return;
+        const stu = hostState.students[data.studentId];
+        if (!stu || stu.currentSubmission) return;
+
+        const q = hostState.questions[hostState.qIndex];
+        const elapsedSec = Math.max(0, (Date.now() - hostState.roundStartTime) / 1000);
+
+        let isCorrect = false;
+        let pointsEarned = 0;
+
+        if (q.kind === 'properties') {
+          const chosen = Array.isArray(data.selectedProps) ? data.selectedProps : [];
+          let hits = 0;
+          PROPERTIES.forEach(p => {
+            if (q.analysis[p.id] === chosen.includes(p.id)) hits++;
+          });
+          isCorrect = hits === PROPERTIES.length;
+          if (isCorrect) {
+            stu.streak += 1;
+            stu.correct += 1;
+            const speedBonus = Math.max(0, Math.round(30 - elapsedSec));
+            pointsEarned = 100 + speedBonus + (stu.streak - 1) * 15;
+          } else {
+            stu.streak = 0;
+            pointsEarned = hits >= 4 ? (hits - 3) * 15 : 0;
+          }
+        } else {
+          isCorrect = data.selectedOption === q.correctKey;
+          if (isCorrect) {
+            stu.streak += 1;
+            stu.correct += 1;
+            const speedBonus = Math.max(0, Math.round(30 - elapsedSec));
+            pointsEarned = 100 + speedBonus + (stu.streak - 1) * 15;
+          } else {
+            stu.streak = 0;
+            pointsEarned = 0;
+          }
+        }
+
+        stu.score += pointsEarned;
+        stu.answeredTotal += 1;
+        stu.currentSubmission = {
+          selectedProps: data.selectedProps || [],
+          selectedOption: data.selectedOption || null,
+          isCorrect,
+          pointsEarned
+        };
+
+        renderHostUI();
+        broadcastHostState();
+      }
+    }
+
+    function buildSyncPacketForStudent(studentId) {
+      const ranking = getSortedStudents();
+      const q = hostState.questions[hostState.qIndex] || null;
+      const stu = hostState.students[studentId] || null;
+
+      // Envia a questão atual (só envia gabarito completo se phase === 'revealed')
+      let sanitizedQ = null;
+      if (q) {
+        sanitizedQ = {
+          number: q.number,
+          kind: q.kind,
+          kindLabel: q.kindLabel,
+          enunciado: q.enunciado,
+          hint: q.hint,
+          n: q.n,
+          pairs: q.pairs,
+          options: q.options,
+          revealed: hostState.phase === 'revealed',
+          analysis: hostState.phase === 'revealed' ? q.analysis : null,
+          correctKey: hostState.phase === 'revealed' ? q.correctKey : null,
+          missingPair: hostState.phase === 'revealed' ? q.missingPair : null,
+          targetProp: q.targetProp || null
+        };
+      }
+
+      return {
+        type: 'ROOM_STATE',
+        roomCode: hostState.roomCode,
+        professor: PROFESSOR_NAME,
+        phase: hostState.phase,
+        qIndex: hostState.qIndex,
+        totalQuestions: TOTAL_QUESTIONS,
+        question: sanitizedQ,
+        ranking: ranking.map(s => ({
+          id: s.id,
+          name: s.name,
+          score: s.score,
+          streak: s.streak,
+          correct: s.correct,
+          answeredTotal: s.answeredTotal,
+          online: s.online
+        })),
+        self: stu
+      };
+    }
+
+    function sendStateToSingleStudent(conn) {
+      const stuEntry = Object.values(hostState.students).find(s => s.peerId === conn.peer);
+      const packet = buildSyncPacketForStudent(stuEntry ? stuEntry.id : null);
+      if (conn.open) conn.send(packet);
+    }
+
+    function broadcastHostState() {
+      Object.values(hostState.connections).forEach(conn => {
+        if (conn.open) sendStateToSingleStudent(conn);
+      });
+    }
+
+    function getSortedStudents() {
+      return Object.values(hostState.students).sort((a, b) => b.score - a.score || b.correct - a.correct);
+    }
+
+    function hostStart20Questions() {
+      const list = Object.values(hostState.students);
+      if (list.length === 0) {
+        showToast('Aguarde pelo menos 1 aluno conectar antes de iniciar!', 'warn');
+        return;
+      }
+      hostState.questions = create20QuestionsBattery();
+      hostState.qIndex = 0;
+      hostState.phase = 'question';
+      hostState.roundStartTime = Date.now();
+      list.forEach(s => { s.currentSubmission = null; });
+
+      renderHostUI();
+      broadcastHostState();
+      showToast('Partida de 20 questões iniciada para toda a turma!', 'success');
+    }
+
+    function hostRevealRound() {
+      if (hostState.phase !== 'question') return;
+      hostState.phase = 'revealed';
+      renderHostUI();
+      broadcastHostState();
+    }
+
+    function hostNextQuestion() {
+      if (hostState.qIndex + 1 >= TOTAL_QUESTIONS) {
+        hostState.phase = 'podium';
+        renderHostUI();
+        broadcastHostState();
+        return;
+      }
+      hostState.qIndex += 1;
+      hostState.phase = 'question';
+      hostState.roundStartTime = Date.now();
+      Object.values(hostState.students).forEach(s => { s.currentSubmission = null; });
+
+      renderHostUI();
+      broadcastHostState();
+    }
+
+    function hostRestartNew20Battery() {
+      Object.values(hostState.students).forEach(s => {
+        s.score = 0;
+        s.streak = 0;
+        s.correct = 0;
+        s.answeredTotal = 0;
+        s.currentSubmission = null;
+      });
+      hostState.questions = create20QuestionsBattery();
+      hostState.qIndex = 0;
+      hostState.phase = 'question';
+      hostState.roundStartTime = Date.now();
+
+      renderHostUI();
+      broadcastHostState();
+      showToast('Nova bateria de 20 questões gerada!', 'success');
+    }
+
+    function renderHostUI() {
+      const ranked = getSortedStudents();
+      const onlineCount = ranked.filter(s => s.online).length;
+      const answeredCount = ranked.filter(s => s.currentSubmission !== null).length;
+
+      // Botões de controle do professor
+      const btnStart = document.getElementById('btn-host-start-game');
+      const btnReveal = document.getElementById('btn-host-reveal');
+      const btnNext = document.getElementById('btn-host-next');
+
+      const lobbyView = document.getElementById('host-lobby-view');
+      const liveStage = document.getElementById('host-live-stage');
+      const podiumView = document.getElementById('host-final-podium');
+
+      lobbyView.classList.add('hidden');
+      liveStage.classList.add('hidden');
+      podiumView.classList.add('hidden');
+      btnStart.classList.add('hidden');
+      btnReveal.classList.add('hidden');
+      btnNext.classList.add('hidden');
+
+      if (hostState.phase === 'lobby') {
+        lobbyView.classList.remove('hidden');
+        btnStart.classList.remove('hidden');
+        document.getElementById('host-connected-badge').textContent = `${onlineCount} Aluno(s) Online`;
+
+        const grid = document.getElementById('host-lobby-students-grid');
+        if (ranked.length === 0) {
+          grid.innerHTML = `<div class="col-span-full flex items-center justify-center py-8 text-slate-400 text-xs border border-dashed border-slate-700 rounded-xl">Nenhum aluno conectado ainda. Compartilhe o código ${hostState.roomCode}!</div>`;
+        } else {
+          grid.innerHTML = ranked.map(s => `
+            <div class="bg-slate-950 border ${s.online ? 'border-emerald-500/50' : 'border-slate-800 opacity-60'} rounded-xl p-3 flex items-center gap-2.5">
+              <span class="w-2.5 h-2.5 rounded-full ${s.online ? 'bg-emerald-400' : 'bg-slate-600'} shrink-0"></span>
+              <span class="text-xs font-bold text-white truncate">${s.name}</span>
+            </div>
+          `).join('');
+        }
+        return;
+      }
+
+      if (hostState.phase === 'podium') {
+        podiumView.classList.remove('hidden');
+        const champ = ranked[0] || { name: 'Turma', score: 0 };
+        document.getElementById('host-podium-speech').innerHTML =
+          `"Excelente desempenho da turma! Parabéns ao <strong>1º Lugar Individual: ${champ.name}</strong> com <strong>${champ.score} pontos</strong>!" — ${PROFESSOR_NAME}`;
+
+        const medals = ['🥇', '🥈', '🥉'];
+        const cardStyles = ['leader-highlight sm:-translate-y-2', 'border-slate-500 bg-slate-900', 'border-amber-700/70 bg-slate-900/80'];
+        document.getElementById('host-podium-top3').innerHTML = ranked.slice(0, 3).map((s, idx) => `
+          <div class="rounded-2xl p-5 border ${cardStyles[idx]} space-y-1">
+            <div class="text-3xl">${medals[idx]}</div>
+            <div class="text-xs font-extrabold uppercase text-amber-300">${idx + 1}º Lugar</div>
+            <div class="text-base font-extrabold text-white truncate">${s.name}</div>
+            <div class="font-mono text-2xl font-black text-amber-300">${s.score} pts</div>
+            <div class="text-xs text-slate-300">${s.correct}/${TOTAL_QUESTIONS} acertos</div>
+          </div>
+        `).join('');
+
+        document.getElementById('host-podium-full-list').innerHTML = ranked.map((s, idx) => `
+          <div class="flex items-center justify-between px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs sm:text-sm">
+            <span class="font-bold text-white">#${idx + 1} • ${s.name}</span>
+            <span class="font-mono font-extrabold text-sky-300">${s.score} pts (${s.correct}/${TOTAL_QUESTIONS})</span>
+          </div>
+        `).join('');
+        return;
+      }
+
+      // Fase 'question' ou 'revealed'
+      liveStage.classList.remove('hidden');
+      const q = hostState.questions[hostState.qIndex];
+      const qNum = hostState.qIndex + 1;
+
+      document.getElementById('host-q-progress').textContent = `Questão ${qNum} de ${TOTAL_QUESTIONS}`;
+      document.getElementById('host-answers-counter').textContent = `${answeredCount} / ${ranked.length}`;
+      document.getElementById('host-online-count-mini').textContent = `${onlineCount} online`;
+
+      document.getElementById('host-q-kind').textContent = q.kindLabel;
+      document.getElementById('host-q-enunciado').textContent = q.enunciado;
+      document.getElementById('host-graph-set-label').textContent = `Relação R sobre A = {${q.n === 3 ? '1, 2, 3' : '1, 2, 3, 4'}}`;
+      document.getElementById('host-graph-pairs-label').textContent = formatPairs(q.pairs);
+
+      const statusPill = document.getElementById('host-round-status-pill');
+      const expBox = document.getElementById('host-professor-explanation');
+      const legendEl = document.getElementById('host-graph-legend');
+
+      if (hostState.phase === 'question') {
+        btnReveal.classList.remove('hidden');
+        statusPill.textContent = '● Recebendo Respostas';
+        statusPill.className = 'px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-bold';
+        expBox.classList.add('hidden');
+        legendEl.classList.add('hidden');
+        renderDigraph(document.getElementById('host-graph-svg'), q.n, q.pairs);
+      } else {
+        btnNext.classList.remove('hidden');
+        btnNext.textContent = qNum >= TOTAL_QUESTIONS ? '🏆 Exibir Pódio Final' : `Próxima Questão (${qNum + 1}/${TOTAL_QUESTIONS}) →`;
+        statusPill.textContent = '✓ Gabarito Revelado';
+        statusPill.className = 'px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 text-xs font-bold';
+
+        let missingToDraw = q.analysis.missingEdges;
+        if (q.kind === 'counterexample' && q.missingPair) {
+          missingToDraw = [q.missingPair];
+        }
+        renderDigraph(document.getElementById('host-graph-svg'), q.n, q.pairs, {
+          missingEdges: missingToDraw,
+          violatingEdges: q.analysis.violatingEdges
+        });
+        legendEl.classList.remove('hidden');
+
+        // Comentário oficial do Prof. Carlão UNIFEI
+        expBox.classList.remove('hidden');
+        const bullets = [];
+        if (q.kind === 'properties') {
+          const valid = PROPERTIES.filter(p => q.analysis[p.id]).map(p => p.label);
+          document.getElementById('host-correct-answer-summary').textContent =
+            `Gabarito: ${valid.length > 0 ? valid.join(', ') : 'Nenhuma das propriedades'}`;
+          PROPERTIES.forEach(p => bullets.push(`<strong>${p.label}:</strong> ${q.analysis.explanations[p.id]}`));
+        } else if (q.kind === 'counterexample') {
+          document.getElementById('host-correct-answer-summary').textContent =
+            `Gabarito: Adicionar o par (${q.missingPair[0]}, ${q.missingPair[1]})`;
+          bullets.push(`Para tornar R ${q.targetProp}, o grafo necessita da seta tracejada (${q.missingPair[0]},${q.missingPair[1]}) destacada em dourado.`);
+        } else {
+          const chosenOpt = q.options.find(o => o.key === q.correctKey);
+          document.getElementById('host-correct-answer-summary').textContent =
+            `Gabarito: ${chosenOpt ? chosenOpt.text : ''}`;
+          bullets.push(`Reflexiva: ${q.analysis.explanations.reflexive}`);
+          bullets.push(`Simétrica: ${q.analysis.explanations.symmetric}`);
+          bullets.push(`Antissimétrica: ${q.analysis.explanations.antisymmetric}`);
+          bullets.push(`Transitiva: ${q.analysis.explanations.transitive}`);
+        }
+        document.getElementById('host-explanation-bullets').innerHTML = bullets.map(b => `<li>• ${b}</li>`).join('');
+      }
+
+      // Renderiza Ranking Individual ao Vivo destacando o 1º LUGAR com Coroa Dourada
+      const topScore = ranked[0]?.score ?? 0;
+      document.getElementById('host-live-leaderboard').innerHTML = ranked.map((s, idx) => {
+        const isLeader = s.score > 0 && s.score === topScore;
+        const responded = s.currentSubmission !== null;
 
         return `
-          <div class="rounded-xl p-3 border transition-all duration-300 ${
-            isFirstPlace
-              ? 'leader-card-highlight'
-              : isHisTurn
-                ? 'bg-sky-950/50 border-sky-500/70'
-                : 'bg-slate-950/85 border-slate-800'
+          <div class="rounded-xl p-3 border transition-all ${
+            isLeader ? 'leader-highlight' : 'bg-slate-950/85 border-slate-800'
           }">
-            <div class="flex items-center justify-between gap-1.5 mb-1">
-              <div class="flex items-center gap-1.5 min-w-0">
-                <span class="text-sm shrink-0">${isFirstPlace ? '👑' : `<span class="font-mono text-xs text-slate-400">#${idx + 1}</span>`}</span>
-                <span class="text-xs sm:text-sm font-extrabold text-white truncate">${stu.name}</span>
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-base shrink-0">${isLeader ? '👑' : `<span class="font-mono text-xs text-slate-400">#${idx + 1}</span>`}</span>
+                <span class="w-2 h-2 rounded-full ${s.online ? 'bg-emerald-400' : 'bg-slate-600'} shrink-0"></span>
+                <span class="text-xs sm:text-sm font-extrabold text-white truncate">${s.name}</span>
               </div>
-              ${isFirstPlace ? `
-                <span class="shrink-0 px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-extrabold text-[9px] tracking-wider">
-                  1º LUGAR
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${isLeader ? '<span class="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-black text-[9px]">1º LUGAR</span>' : ''}
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded ${
+                  responded
+                    ? (hostState.phase === 'revealed'
+                        ? (s.currentSubmission.isCorrect ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300')
+                        : 'bg-sky-500/20 text-sky-300')
+                    : 'bg-slate-800 text-slate-400'
+                }">
+                  ${responded ? (hostState.phase === 'revealed' ? (s.currentSubmission.isCorrect ? '✓ Acertou' : '✕ Errou') : '✓ Enviou') : 'Pensando...'}
                 </span>
-              ` : (isHisTurn ? '<span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping shrink-0"></span>' : '')}
+              </div>
             </div>
-
-            <div class="flex items-baseline justify-between mt-1">
-              <div class="font-mono text-base sm:text-lg font-extrabold ${isFirstPlace ? 'text-amber-300' : 'text-sky-300'}">
-                ${stu.score} <span class="text-[10px] font-normal text-slate-400">pts</span>
-              </div>
-              <div class="font-mono text-[11px] ${stu.streak >= 2 ? 'text-amber-400 font-bold' : 'text-slate-500'}">
-                ${stu.streak >= 2 ? `🔥 ${stu.streak}x` : `${stu.correctAnswers}/${stu.totalAnswered} acertos`}
-              </div>
+            <div class="flex items-baseline justify-between mt-1.5 pl-6">
+              <span class="font-mono text-base font-black ${isLeader ? 'text-amber-300' : 'text-sky-300'}">${s.score} pts</span>
+              <span class="font-mono text-[11px] text-slate-400">
+                ${s.streak >= 2 ? `🔥 ${s.streak}x • ` : ''}${s.correct}/${s.answeredTotal} acertos
+              </span>
             </div>
           </div>
         `;
       }).join('');
     }
 
-    function renderArenaScreen() {
-      const q = arena.questions[arena.currentQuestionIdx];
-      const activeStudent = arena.students[arena.currentQuestionIdx % arena.students.length];
-      const canInteract = arena.mode === 'local' || (currentUser && activeStudent.id === currentUser.uid);
+    function copyTextFallback(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg, 'success');
+      } catch (e) {
+        showToast('Não foi possível copiar automaticamente.', 'warn');
+      }
+      ta.remove();
+    }
 
-      // Progresso explícito: Questão X de 20
-      const qNum = arena.currentQuestionIdx + 1;
-      document.getElementById('question-progress-badge').textContent = `Questão ${qNum} de ${TOTAL_QUESTIONS}`;
-      document.getElementById('question-progress-bar').style.width = `${(qNum / TOTAL_QUESTIONS) * 100}%`;
+    function copyRoomCode() {
+      copyTextFallback(hostState.roomCode, `Código ${hostState.roomCode} copiado!`);
+    }
 
-      renderLiveScoreboard();
+    function copyInviteLink() {
+      const url = new URL(window.location.href);
+      url.searchParams.set('sala', hostState.roomCode);
+      copyTextFallback(url.toString(), 'Link direto com ?sala= copiado para compartilhar com os alunos!');
+    }
 
-      // Aluno da Vez
-      document.getElementById('current-student-name').textContent =
-        activeStudent.name + (arena.mode === 'online' && canInteract ? ' (Você)' : '');
-      document.getElementById('current-student-avatar').textContent = activeStudent.name.charAt(0).toUpperCase();
-      document.getElementById('current-student-streak').textContent = `🔥 ${activeStudent.streak}x`;
+    // =========================================================================
+    // 7. LÓGICA DO ALUNO (CLIENTE WEBRTC P2P VIA PEERJS)
+    // =========================================================================
+    let studentClient = {
+      peer: null,
+      conn: null,
+      studentId: localStorage.getItem('unifei_stu_id') || ('stu_' + Math.random().toString(36).slice(2, 10)),
+      name: '',
+      roomCode: '',
+      selectedProps: [],
+      selectedOption: null,
+      lastQIndex: -1,
+      latestRoomState: null
+    };
+    localStorage.setItem('unifei_stu_id', studentClient.studentId);
 
-      // Título e Pares do Grafo
-      const setText = q.n === 3 ? 'A = {1, 2, 3}' : 'A = {1, 2, 3, 4}';
-      document.getElementById('graph-set-title').textContent = `Relação R sobre ${setText}`;
-      document.getElementById('question-pairs-text').textContent = formatPairsSet(q.pairs);
-      document.getElementById('pairs-count-badge').textContent = `|R| = ${q.pairs.length}`;
+    function connectAsStudent() {
+      const name = document.getElementById('stu-name-input').value.trim();
+      const rawCode = document.getElementById('stu-room-code-input').value.trim().toUpperCase();
 
-      // Renderização da Imagem do Grafo (Dígrafo SVG)
-      const svgEl = document.getElementById('question-graph-svg');
-      const legendEl = document.getElementById('graph-counterexample-legend');
+      if (!name) {
+        showToast('Informe seu nome ou matrícula antes de entrar.', 'warn');
+        return;
+      }
+      if (!rawCode) {
+        showToast('Digite o Código da Sala do Prof. Carlão UNIFEI.', 'warn');
+        return;
+      }
 
-      if (q.answered) {
-        let missingToDraw = q.analysis.missingEdges;
-        if (q.kind === 'counterexample' && q.missingPair) {
-          missingToDraw = [[q.missingPair[0], q.missingPair[1], 'counterexample']];
-        }
-        renderDigraphSVG(svgEl, q.n, q.pairs, {
-          missingEdges: missingToDraw,
+      studentClient.name = name;
+      studentClient.roomCode = rawCode;
+
+      const statusBox = document.getElementById('student-conn-status');
+      statusBox.classList.remove('hidden');
+      statusBox.textContent = `Conectando via WebRTC à sala ${rawCode}...`;
+
+      if (studentClient.peer) {
+        try { studentClient.peer.destroy(); } catch (e) {}
+      }
+
+      const peer = new Peer({ debug: 1 });
+      studentClient.peer = peer;
+
+      peer.on('open', () => {
+        const targetHostId = `${PEER_PREFIX}${rawCode}`;
+        const conn = peer.connect(targetHostId, { reliable: true });
+        studentClient.conn = conn;
+
+        conn.on('open', () => {
+          statusBox.classList.add('hidden');
+          conn.send({
+            type: 'JOIN_STUDENT',
+            studentId: studentClient.studentId,
+            name: studentClient.name
+          });
+          showToast(`Conectado à sala do ${PROFESSOR_NAME}!`, 'success');
+        });
+
+        conn.on('data', (packet) => {
+          if (packet && packet.type === 'ROOM_STATE') {
+            studentClient.latestRoomState = packet;
+            renderStudentRoomState(packet);
+          }
+        });
+
+        conn.on('close', () => {
+          showToast('Conexão com a sala encerrada.', 'warn');
+        });
+      });
+
+      peer.on('error', (err) => {
+        statusBox.textContent = `Não foi possível conectar à sala ${rawCode}. Verifique o código com o Prof. Carlão.`;
+        showToast('Sala não encontrada ou indisponível.', 'error');
+      });
+    }
+
+    function disconnectStudent() {
+      if (studentClient.peer) {
+        try { studentClient.peer.destroy(); } catch (e) {}
+      }
+      studentClient.peer = null;
+      studentClient.conn = null;
+      document.getElementById('student-lobby-card').classList.add('hidden');
+      document.getElementById('student-game-area').classList.add('hidden');
+      document.getElementById('student-podium-area').classList.add('hidden');
+      document.getElementById('student-join-card').classList.remove('hidden');
+    }
+
+    function renderStudentRoomState(state) {
+      document.getElementById('student-join-card').classList.add('hidden');
+      document.getElementById('student-lobby-card').classList.add('hidden');
+      document.getElementById('student-game-area').classList.add('hidden');
+      document.getElementById('student-podium-area').classList.add('hidden');
+
+      if (state.phase === 'lobby') {
+        document.getElementById('student-lobby-card').classList.remove('hidden');
+        document.getElementById('stu-lobby-room').textContent = state.roomCode;
+        document.getElementById('stu-lobby-count').textContent = `${state.ranking.length} aluno(s)`;
+        document.getElementById('stu-lobby-roster').innerHTML = state.ranking.map(r => `
+          <div class="bg-slate-950 border ${r.id === studentClient.studentId ? 'border-indigo-400 text-indigo-200' : 'border-slate-800 text-slate-200'} rounded-xl px-3 py-2 text-xs font-bold truncate">
+            ${r.id === studentClient.studentId ? '⭐ ' : '• '}${r.name}
+          </div>
+        `).join('');
+        return;
+      }
+
+      if (state.phase === 'podium') {
+        document.getElementById('student-podium-area').classList.remove('hidden');
+        const myRankIdx = state.ranking.findIndex(r => r.id === studentClient.studentId);
+        const me = state.ranking[myRankIdx] || { score: 0, correct: 0 };
+        document.getElementById('stu-podium-msg').innerHTML =
+          `Você terminou em <strong>#${myRankIdx + 1} Lugar</strong> com <strong>${me.score} pontos</strong> (${me.correct}/20 acertos)!`;
+
+        document.getElementById('stu-podium-list').innerHTML = state.ranking.map((r, idx) => `
+          <div class="flex items-center justify-between px-4 py-3 rounded-xl border ${
+            idx === 0 ? 'leader-highlight' : (r.id === studentClient.studentId ? 'bg-indigo-950/60 border-indigo-400' : 'bg-slate-900 border-slate-700')
+          } text-xs sm:text-sm">
+            <span class="font-extrabold text-white">${idx === 0 ? '👑 1º ' : `#${idx + 1} `} ${r.name}</span>
+            <span class="font-mono font-black text-amber-300">${r.score} pts</span>
+          </div>
+        `).join('');
+        return;
+      }
+
+      // Fase 'question' ou 'revealed'
+      document.getElementById('student-game-area').classList.remove('hidden');
+      const q = state.question;
+      if (!q) return;
+
+      if (studentClient.lastQIndex !== state.qIndex) {
+        studentClient.lastQIndex = state.qIndex;
+        studentClient.selectedProps = [];
+        studentClient.selectedOption = null;
+      }
+
+      const myRankIdx = state.ranking.findIndex(r => r.id === studentClient.studentId);
+      const me = state.self || { score: 0, currentSubmission: null };
+      const leader = state.ranking[0];
+
+      document.getElementById('stu-q-badge').textContent = `Questão ${q.number} de ${state.totalQuestions}`;
+      document.getElementById('stu-self-name').textContent = studentClient.name;
+      document.getElementById('stu-self-score').textContent = me.score;
+      document.getElementById('stu-self-rank').textContent = `#${myRankIdx + 1}`;
+      document.getElementById('stu-leader-info').textContent =
+        leader && leader.score > 0 ? `${leader.name} (${leader.score} pts)` : 'Disputa aberta!';
+
+      document.getElementById('stu-graph-title').textContent = `Relação R sobre A = {${q.n === 3 ? '1, 2, 3' : '1, 2, 3, 4'}}`;
+      document.getElementById('stu-pairs-count').textContent = `|R| = ${q.pairs.length}`;
+      document.getElementById('stu-pairs-text').textContent = formatPairs(q.pairs);
+
+      const legendEl = document.getElementById('stu-graph-legend');
+      if (q.revealed && q.analysis) {
+        let miss = q.analysis.missingEdges;
+        if (q.kind === 'counterexample' && q.missingPair) miss = [q.missingPair];
+        renderDigraph(document.getElementById('stu-graph-svg'), q.n, q.pairs, {
+          missingEdges: miss,
           violatingEdges: q.analysis.violatingEdges
         });
         legendEl.classList.remove('hidden');
       } else {
-        renderDigraphSVG(svgEl, q.n, q.pairs);
+        renderDigraph(document.getElementById('stu-graph-svg'), q.n, q.pairs);
         legendEl.classList.add('hidden');
       }
 
-      // Enunciado
-      document.getElementById('question-mode-pill').textContent = q.kindLabel;
-      document.getElementById('question-enunciado').textContent = q.enunciado;
-      document.getElementById('question-hint').textContent = q.hint;
+      document.getElementById('stu-kind-pill').textContent = q.kindLabel;
+      document.getElementById('stu-enunciado').textContent = q.enunciado;
+      document.getElementById('stu-hint').textContent = q.hint;
 
-      // Renderiza área de resposta conforme modalidade da questão
-      const multiBox = document.getElementById('multi-props-container');
-      const singleBox = document.getElementById('single-choice-container');
+      const submitted = me.currentSubmission !== null;
+      const locked = submitted || q.revealed;
+
+      const multiBox = document.getElementById('stu-multi-box');
+      const singleBox = document.getElementById('stu-single-box');
 
       if (q.kind === 'properties') {
         multiBox.classList.remove('hidden');
         singleBox.classList.add('hidden');
+        const activeProps = submitted ? me.currentSubmission.selectedProps : studentClient.selectedProps;
 
-        multiBox.innerHTML = PROPERTIES_LIST.map(prop => {
-          const checked = q.selectedProps.includes(prop.id);
-          const truth = q.analysis[prop.id];
-
-          let cls = checked
-            ? 'bg-sky-500/20 border-sky-400 text-white'
-            : 'bg-slate-900/90 border-slate-700 text-slate-200 hover:border-slate-500';
-          let tag = '';
-
-          if (q.answered) {
-            if (truth && checked) {
-              cls = 'bg-emerald-500/20 border-emerald-500 text-emerald-200';
-              tag = '<span class="text-xs font-bold text-emerald-400">✓ Correto</span>';
-            } else if (truth && !checked) {
-              cls = 'bg-amber-500/20 border-amber-500 text-amber-200';
-              tag = '<span class="text-xs font-bold text-amber-400">! Faltou</span>';
-            } else if (!truth && checked) {
-              cls = 'bg-rose-500/20 border-rose-500 text-rose-200';
-              tag = '<span class="text-xs font-bold text-rose-400">✕ Falso</span>';
-            } else {
-              cls = 'bg-slate-950/60 border-slate-800 text-slate-500';
-            }
+        multiBox.innerHTML = PROPERTIES.map(p => {
+          const checked = activeProps.includes(p.id);
+          let cls = checked ? 'bg-indigo-500/25 border-indigo-400 text-white' : 'bg-slate-900 border-slate-700 text-slate-200';
+          if (q.revealed && q.analysis) {
+            const truth = q.analysis[p.id];
+            if (truth && checked) cls = 'bg-emerald-500/20 border-emerald-500 text-emerald-200';
+            else if (truth && !checked) cls = 'bg-amber-500/20 border-amber-500 text-amber-200';
+            else if (!truth && checked) cls = 'bg-rose-500/20 border-rose-500 text-rose-200';
           }
-
           return `
-            <button type="button" ${q.answered || !canInteract ? 'disabled' : ''} onclick="toggleArenaProp('${prop.id}')"
-              class="p-3 rounded-xl border text-left transition-all flex items-center justify-between gap-2 ${cls}">
+            <button type="button" ${locked ? 'disabled' : ''} onclick="toggleStudentProp('${p.id}')"
+              class="p-3 rounded-xl border text-left transition flex items-center justify-between ${cls}">
               <div>
-                <div class="font-bold text-xs sm:text-sm flex items-center gap-2">
-                  <span class="w-4 h-4 rounded flex items-center justify-center border text-[10px] ${
-                    checked ? 'bg-sky-500 border-sky-400 text-slate-950 font-extrabold' : 'border-slate-600'
-                  }">${checked ? '✓' : ''}</span>
-                  <span>${prop.label}</span>
-                </div>
-                <div class="font-mono text-[10px] text-slate-400 mt-0.5 pl-6">${prop.formula}</div>
+                <div class="font-bold text-xs sm:text-sm">${checked ? '☑' : '☐'} ${p.label}</div>
+                <div class="font-mono text-[10px] text-slate-400">${p.formula}</div>
               </div>
-              ${tag}
             </button>
           `;
         }).join('');
       } else {
         multiBox.classList.add('hidden');
         singleBox.classList.remove('hidden');
-
+        const activeOpt = submitted ? me.currentSubmission.selectedOption : studentClient.selectedOption;
         const letters = ['A', 'B', 'C', 'D'];
+
         singleBox.innerHTML = q.options.map((opt, idx) => {
-          const isChosen = q.selectedOption === opt.key;
-          const isRight = opt.key === q.correctKey;
-
-          let cls = isChosen
-            ? 'bg-sky-500/20 border-sky-400 text-white'
-            : 'bg-slate-900/90 border-slate-700 text-slate-200 hover:border-slate-500';
-          let badge = '';
-
-          if (q.answered) {
-            if (isRight) {
-              cls = 'bg-emerald-500/20 border-emerald-500 text-emerald-200';
-              badge = '<span class="text-xs font-bold text-emerald-400 shrink-0">✓ Resposta Certa</span>';
-            } else if (isChosen && !isRight) {
-              cls = 'bg-rose-500/20 border-rose-500 text-rose-200';
-              badge = '<span class="text-xs font-bold text-rose-400 shrink-0">✕ Sua Escolha</span>';
-            } else {
-              cls = 'bg-slate-950/60 border-slate-800 text-slate-500';
-            }
+          const chosen = activeOpt === opt.key;
+          let cls = chosen ? 'bg-indigo-500/25 border-indigo-400 text-white' : 'bg-slate-900 border-slate-700 text-slate-200';
+          if (q.revealed) {
+            if (opt.key === q.correctKey) cls = 'bg-emerald-500/20 border-emerald-500 text-emerald-200';
+            else if (chosen) cls = 'bg-rose-500/20 border-rose-500 text-rose-200';
           }
-
           return `
-            <button type="button" ${q.answered || !canInteract ? 'disabled' : ''} onclick="selectArenaOption('${opt.key}')"
-              class="p-3 rounded-xl border text-left transition-all flex items-center justify-between gap-3 ${cls}">
-              <div class="flex items-center gap-2.5">
-                <span class="w-6 h-6 rounded-lg font-mono text-xs font-bold flex items-center justify-center shrink-0 ${
-                  isChosen ? 'bg-sky-500 text-slate-950' : 'bg-slate-800 text-slate-300'
-                }">${letters[idx]}</span>
-                <span class="text-xs sm:text-sm font-semibold leading-snug">${opt.text}</span>
-              </div>
-              ${badge}
+            <button type="button" ${locked ? 'disabled' : ''} onclick="selectStudentOpt('${opt.key}')"
+              class="p-3 rounded-xl border text-left transition flex items-center gap-2.5 ${cls}">
+              <span class="w-6 h-6 rounded-lg font-mono text-xs font-bold flex items-center justify-center ${chosen ? 'bg-indigo-500 text-white' : 'bg-slate-800 text-slate-300'}">${letters[idx]}</span>
+              <span class="text-xs sm:text-sm font-semibold">${opt.text}</span>
             </button>
           `;
         }).join('');
       }
 
-      // Feedback do Professor e Botões
-      const fbPanel = document.getElementById('professor-feedback-panel');
-      const btnConfirm = document.getElementById('btn-confirm-answer');
-      const btnNext = document.getElementById('btn-next-question');
+      const btnSubmit = document.getElementById('btn-stu-submit');
+      const fbBox = document.getElementById('stu-feedback-box');
 
-      if (q.answered && q.feedback) {
-        fbPanel.classList.remove('hidden');
-        fbPanel.className = `rounded-xl p-4 border space-y-2 animate-pop ${
-          q.feedback.isCorrect
-            ? 'bg-emerald-950/45 border-emerald-500/50'
-            : 'bg-rose-950/40 border-rose-500/50'
+      if (q.revealed) {
+        btnSubmit.classList.add('hidden');
+        fbBox.classList.remove('hidden');
+        const won = submitted && me.currentSubmission.isCorrect;
+        fbBox.className = `rounded-xl p-4 border space-y-1.5 animate-pop ${
+          won ? 'bg-emerald-950/45 border-emerald-500/50 text-emerald-200' : 'bg-amber-950/40 border-amber-500/50 text-amber-100'
         }`;
-
-        document.getElementById('feedback-title').textContent = q.feedback.headline;
-        const ptsBadge = document.getElementById('feedback-score-badge');
-        ptsBadge.textContent = `+${q.feedback.points} pts`;
-        ptsBadge.className = `px-2.5 py-0.5 rounded-full font-mono text-xs font-extrabold ${
-          q.feedback.isCorrect ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'
-        }`;
-
-        document.getElementById('feedback-explanation-list').innerHTML =
-          q.feedback.details.map(line => `<li>• ${line}</li>`).join('');
-
-        btnConfirm.classList.add('hidden');
-        btnNext.classList.remove('hidden');
-        btnNext.innerHTML = (arena.currentQuestionIdx + 1 >= TOTAL_QUESTIONS)
-          ? '<span>🏆 Ver Pódio Final (20/20)</span>'
-          : `<span>Ir para Questão ${arena.currentQuestionIdx + 2} de ${TOTAL_QUESTIONS}</span> <span>→</span>`;
+        fbBox.innerHTML = `
+          <div class="font-extrabold text-sm">
+            ${submitted ? (won ? `🎉 Acertou! (+${me.currentSubmission.pointsEarned} pts)` : `📚 Resposta registrada (+${me.currentSubmission.pointsEarned} pts)`) : '⏱️ Rodada encerrada pelo Prof. Carlão'}
+          </div>
+          <p class="text-xs text-slate-200">Aguarde o ${PROFESSOR_NAME} avançar para a próxima questão.</p>
+        `;
+      } else if (submitted) {
+        btnSubmit.classList.add('hidden');
+        fbBox.classList.remove('hidden');
+        fbBox.className = 'rounded-xl p-4 border bg-sky-950/45 border-sky-500/50 text-sky-200 animate-pop';
+        fbBox.innerHTML = `
+          <div class="font-extrabold text-sm">✓ Resposta enviada para o ${PROFESSOR_NAME}!</div>
+          <p class="text-xs text-slate-300 mt-1">Aguarde o professor encerrar a rodada para revelar o gabarito no grafo.</p>
+        `;
       } else {
-        fbPanel.classList.add('hidden');
-        btnConfirm.classList.remove('hidden');
-        btnNext.classList.add('hidden');
-        if (!canInteract) {
-          btnConfirm.disabled = true;
-          btnConfirm.textContent = `Aguardando ${activeStudent.name}...`;
-          btnConfirm.classList.add('opacity-50');
-        } else {
-          btnConfirm.disabled = false;
-          btnConfirm.innerHTML = '<span>✓</span> Confirmar Resposta';
-          btnConfirm.classList.remove('opacity-50');
-        }
+        btnSubmit.classList.remove('hidden');
+        fbBox.classList.add('hidden');
       }
     }
 
-    window.toggleArenaProp = function(propId) {
-      const q = arena.questions[arena.currentQuestionIdx];
-      if (q.answered) return;
-      const idx = q.selectedProps.indexOf(propId);
-      if (idx === -1) q.selectedProps.push(propId);
-      else q.selectedProps.splice(idx, 1);
-      renderArenaScreen();
-    };
+    function toggleStudentProp(id) {
+      const idx = studentClient.selectedProps.indexOf(id);
+      if (idx === -1) studentClient.selectedProps.push(id);
+      else studentClient.selectedProps.splice(idx, 1);
+      if (studentClient.latestRoomState) renderStudentRoomState(studentClient.latestRoomState);
+    }
 
-    window.selectArenaOption = function(optKey) {
-      const q = arena.questions[arena.currentQuestionIdx];
-      if (q.answered) return;
-      q.selectedOption = optKey;
-      renderArenaScreen();
-    };
+    function selectStudentOpt(key) {
+      studentClient.selectedOption = key;
+      if (studentClient.latestRoomState) renderStudentRoomState(studentClient.latestRoomState);
+    }
 
-    window.confirmStudentAnswer = async function() {
-      const q = arena.questions[arena.currentQuestionIdx];
-      if (q.answered) return;
-
-      if (q.kind !== 'properties' && !q.selectedOption) {
-        notify('Selecione uma das alternativas antes de confirmar.', 'warn');
+    function submitStudentRoundAnswer() {
+      const state = studentClient.latestRoomState;
+      if (!state || !state.question || !studentClient.conn) return;
+      if (state.question.kind !== 'properties' && !studentClient.selectedOption) {
+        showToast('Escolha uma alternativa antes de enviar!', 'warn');
         return;
       }
 
-      const stuIdx = arena.currentQuestionIdx % arena.students.length;
-      const student = arena.students[stuIdx];
-      student.totalAnswered += 1;
+      studentClient.conn.send({
+        type: 'SUBMIT_ANSWER',
+        studentId: studentClient.studentId,
+        selectedProps: studentClient.selectedProps,
+        selectedOption: studentClient.selectedOption
+      });
+      showToast('Resposta enviada com sucesso!', 'success');
+    }
 
-      let isCorrect = false;
-      let points = 0;
-      const details = [];
+    // =========================================================================
+    // 8. TREINO SOLO OFFLINE (20 QUESTÕES ALEATÓRIAS EM GRAFOS)
+    // =========================================================================
+    let solo = {
+      questions: [],
+      idx: 0,
+      score: 0,
+      streak: 0,
+      correctCount: 0,
+      selectedProps: [],
+      selectedOption: null,
+      answered: false
+    };
+
+    function initSoloTraining() {
+      solo = {
+        questions: create20QuestionsBattery(),
+        idx: 0,
+        score: 0,
+        streak: 0,
+        correctCount: 0,
+        selectedProps: [],
+        selectedOption: null,
+        answered: false
+      };
+      document.getElementById('solo-podium-box').classList.add('hidden');
+      document.getElementById('solo-active-grid').classList.remove('hidden');
+      renderSoloQuestion();
+    }
+
+    function resetSoloTraining() {
+      initSoloTraining();
+      showToast('Nova bateria de 20 questões gerada para treino!', 'info');
+    }
+
+    function renderSoloQuestion() {
+      const q = solo.questions[solo.idx];
+      document.getElementById('solo-q-badge').textContent = `Treino Solo • Questão ${solo.idx + 1} de ${TOTAL_QUESTIONS}`;
+      document.getElementById('solo-score').textContent = solo.score;
+      document.getElementById('solo-streak').textContent = `🔥 ${solo.streak}x`;
+
+      document.getElementById('solo-graph-title').textContent = `Relação R sobre A = {${q.n === 3 ? '1, 2, 3' : '1, 2, 3, 4'}}`;
+      document.getElementById('solo-pairs-count').textContent = `|R| = ${q.pairs.length}`;
+      document.getElementById('solo-pairs-text').textContent = formatPairs(q.pairs);
+
+      const legend = document.getElementById('solo-graph-legend');
+      if (solo.answered) {
+        let miss = q.analysis.missingEdges;
+        if (q.kind === 'counterexample' && q.missingPair) miss = [q.missingPair];
+        renderDigraph(document.getElementById('solo-graph-svg'), q.n, q.pairs, {
+          missingEdges: miss,
+          violatingEdges: q.analysis.violatingEdges
+        });
+        legend.classList.remove('hidden');
+      } else {
+        renderDigraph(document.getElementById('solo-graph-svg'), q.n, q.pairs);
+        legend.classList.add('hidden');
+      }
+
+      document.getElementById('solo-kind-pill').textContent = q.kindLabel;
+      document.getElementById('solo-enunciado').textContent = q.enunciado;
+      document.getElementById('solo-hint').textContent = q.hint;
+
+      const mBox = document.getElementById('solo-multi-box');
+      const sBox = document.getElementById('solo-single-box');
 
       if (q.kind === 'properties') {
-        let hits = 0;
-        PROPERTIES_LIST.forEach(prop => {
-          const expected = q.analysis[prop.id];
-          const chosen = q.selectedProps.includes(prop.id);
-          if (expected === chosen) {
-            hits++;
-          } else {
-            details.push(`<strong>${prop.label}:</strong> ${q.analysis.explanations[prop.id]}`);
+        mBox.classList.remove('hidden');
+        sBox.classList.add('hidden');
+        mBox.innerHTML = PROPERTIES.map(p => {
+          const checked = solo.selectedProps.includes(p.id);
+          const truth = q.analysis[p.id];
+          let cls = checked ? 'bg-sky-500/20 border-sky-400 text-white' : 'bg-slate-900 border-slate-700 text-slate-200';
+          if (solo.answered) {
+            if (truth && checked) cls = 'bg-emerald-500/20 border-emerald-500 text-emerald-200';
+            else if (truth && !checked) cls = 'bg-amber-500/20 border-amber-500 text-amber-200';
+            else if (!truth && checked) cls = 'bg-rose-500/20 border-rose-500 text-rose-200';
           }
-        });
-
-        isCorrect = hits === PROPERTIES_LIST.length;
-        if (isCorrect) {
-          student.streak += 1;
-          student.correctAnswers += 1;
-          points = 100 + (student.streak - 1) * 20;
-          details.push('Excelente leitura do grafo! Todas as 6 propriedades foram avaliadas corretamente.');
-        } else {
-          student.streak = 0;
-          points = hits >= 4 ? (hits - 3) * 15 : 0;
-        }
+          return `
+            <button type="button" ${solo.answered ? 'disabled' : ''} onclick="toggleSoloProp('${p.id}')"
+              class="p-3 rounded-xl border text-left transition ${cls}">
+              <div class="font-bold text-xs sm:text-sm">${checked ? '☑' : '☐'} ${p.label}</div>
+              <div class="font-mono text-[10px] text-slate-400">${p.formula}</div>
+            </button>
+          `;
+        }).join('');
       } else {
-        isCorrect = q.selectedOption === q.correctKey;
-        if (isCorrect) {
-          student.streak += 1;
-          student.correctAnswers += 1;
-          points = 100 + (student.streak - 1) * 20;
-        } else {
-          student.streak = 0;
-          points = 0;
-        }
-
-        if (q.kind === 'counterexample') {
-          const [u, v] = q.missingPair;
-          details.push(
-            isCorrect
-              ? `Exato! A seta (${u},${v}) era a peça que faltava no grafo para tornar R ${q.targetPropLabel}.`
-              : `Para ser ${q.targetPropLabel}, o grafo precisa da seta tracejada (${u},${v}) destacada em dourado.`
-          );
-        } else {
-          // Classificação Estrutural
-          details.push(`Reflexiva: ${q.analysis.explanations.reflexive}`);
-          details.push(`Simétrica: ${q.analysis.explanations.symmetric}`);
-          details.push(`Antissimétrica: ${q.analysis.explanations.antisymmetric}`);
-          details.push(`Transitiva: ${q.analysis.explanations.transitive}`);
-        }
+        mBox.classList.add('hidden');
+        sBox.classList.remove('hidden');
+        const letters = ['A', 'B', 'C', 'D'];
+        sBox.innerHTML = q.options.map((opt, i) => {
+          const chosen = solo.selectedOption === opt.key;
+          let cls = chosen ? 'bg-sky-500/20 border-sky-400 text-white' : 'bg-slate-900 border-slate-700 text-slate-200';
+          if (solo.answered) {
+            if (opt.key === q.correctKey) cls = 'bg-emerald-500/20 border-emerald-500 text-emerald-200';
+            else if (chosen) cls = 'bg-rose-500/20 border-rose-500 text-rose-200';
+          }
+          return `
+            <button type="button" ${solo.answered ? 'disabled' : ''} onclick="selectSoloOpt('${opt.key}')"
+              class="p-3 rounded-xl border text-left transition flex items-center gap-2.5 ${cls}">
+              <span class="w-6 h-6 rounded-lg font-mono text-xs font-bold flex items-center justify-center ${chosen ? 'bg-sky-500 text-slate-950' : 'bg-slate-800 text-slate-300'}">${letters[i]}</span>
+              <span class="text-xs sm:text-sm font-semibold">${opt.text}</span>
+            </button>
+          `;
+        }).join('');
       }
 
-      student.score += points;
-      q.answered = true;
-      q.feedback = {
-        isCorrect,
-        points,
-        headline: isCorrect
-          ? `Parabéns, ${student.name}! Resposta exata!`
-          : `Veja a correção no grafo, ${student.name}:`,
-        details
-      };
-
-      renderArenaScreen();
-      await pushOnlineSync();
-    };
-
-    window.goToNextQuestion = async function() {
-      arena.currentQuestionIdx += 1;
-      if (arena.currentQuestionIdx >= TOTAL_QUESTIONS) {
-        arena.active = false;
-        await pushOnlineSync();
-        renderFinalPodium();
+      const btnConf = document.getElementById('btn-solo-confirm');
+      const btnNext = document.getElementById('btn-solo-next');
+      if (solo.answered) {
+        btnConf.classList.add('hidden');
+        btnNext.classList.remove('hidden');
+        btnNext.textContent = solo.idx + 1 >= TOTAL_QUESTIONS ? 'Concluir Treino (20/20)' : `Próxima Questão (${solo.idx + 2}/20) →`;
       } else {
-        renderArenaScreen();
-        await pushOnlineSync();
+        btnConf.classList.remove('hidden');
+        btnNext.classList.add('hidden');
+        document.getElementById('solo-feedback-box').classList.add('hidden');
       }
-    };
-
-    // =========================================================================
-    // 9. PÓDIO FINAL INDIVIDUAL (APÓS AS 20 QUESTÕES)
-    // =========================================================================
-    function renderFinalPodium() {
-      document.getElementById('arena-playing').classList.add('hidden');
-      document.getElementById('arena-podium').classList.remove('hidden');
-
-      const sorted = [...arena.students].sort((a, b) => b.score - a.score || b.correctAnswers - a.correctAnswers);
-      const champion = sorted[0];
-
-      document.getElementById('podium-winner-speech').innerHTML =
-        `"Parabéns, <strong>${champion.name}</strong>! Você conquistou o <strong>1º Lugar Individual</strong> com <strong>${champion.score} pontos</strong> ao longo das 20 questões de grafos."`;
-
-      const top3 = sorted.slice(0, 3);
-      const medals = ['🥇', '🥈', '🥉'];
-      const styles = [
-        'leader-card-highlight sm:-translate-y-2',
-        'border-slate-500 bg-slate-900/90',
-        'border-amber-700/70 bg-slate-900/70'
-      ];
-
-      document.getElementById('podium-top3-grid').innerHTML = top3.map((stu, idx) => {
-        const pct = stu.totalAnswered > 0 ? Math.round((stu.correctAnswers / stu.totalAnswered) * 100) : 0;
-        return `
-          <div class="rounded-2xl p-5 border ${styles[idx]} flex flex-col items-center justify-center space-y-1.5">
-            <div class="text-3xl">${medals[idx]}</div>
-            <div class="text-xs font-extrabold uppercase tracking-wider ${idx === 0 ? 'text-amber-400' : 'text-slate-400'}">
-              ${idx + 1}º Lugar
-            </div>
-            <div class="text-lg font-extrabold text-white truncate max-w-full">${stu.name}</div>
-            <div class="font-mono text-2xl font-black text-amber-300">${stu.score} pts</div>
-            <div class="text-xs text-slate-300">${stu.correctAnswers}/${stu.totalAnswered} acertos (${pct}%)</div>
-          </div>
-        `;
-      }).join('');
-
-      document.getElementById('podium-all-students').innerHTML = sorted.map((stu, idx) => {
-        const pct = stu.totalAnswered > 0 ? Math.round((stu.correctAnswers / stu.totalAnswered) * 100) : 0;
-        return `
-          <div class="flex items-center justify-between px-4 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700/80 text-xs sm:text-sm">
-            <div class="flex items-center gap-2.5">
-              <span class="font-mono font-bold text-slate-400">#${idx + 1}</span>
-              <span class="font-bold text-white">${stu.name}</span>
-            </div>
-            <div class="flex items-center gap-4">
-              <span class="text-slate-400">${stu.correctAnswers}/${stu.totalAnswered} (${pct}%)</span>
-              <span class="font-mono font-extrabold text-sky-300">${stu.score} pts</span>
-            </div>
-          </div>
-        `;
-      }).join('');
     }
 
-    window.startNew20BatterySameStudents = async function() {
-      arena.students.forEach(s => {
-        s.score = 0;
-        s.streak = 0;
-        s.correctAnswers = 0;
-        s.totalAnswered = 0;
-      });
-      arena.questions = generateBatteryOf20Questions();
-      arena.currentQuestionIdx = 0;
-      arena.active = true;
+    function toggleSoloProp(id) {
+      if (solo.answered) return;
+      const idx = solo.selectedProps.indexOf(id);
+      if (idx === -1) solo.selectedProps.push(id);
+      else solo.selectedProps.splice(idx, 1);
+      renderSoloQuestion();
+    }
 
-      document.getElementById('arena-podium').classList.add('hidden');
-      document.getElementById('arena-playing').classList.remove('hidden');
-      renderArenaScreen();
-      await pushOnlineSync();
-    };
+    function selectSoloOpt(key) {
+      if (solo.answered) return;
+      solo.selectedOption = key;
+      renderSoloQuestion();
+    }
 
-    window.abortArena = function() {
-      returnToSetup();
-    };
+    function confirmSoloAnswer() {
+      const q = solo.questions[solo.idx];
+      if (q.kind !== 'properties' && !solo.selectedOption) {
+        showToast('Selecione uma alternativa antes de confirmar!', 'warn');
+        return;
+      }
 
-    window.returnToSetup = function() {
-      arena.active = false;
-      document.getElementById('arena-playing').classList.add('hidden');
-      document.getElementById('arena-podium').classList.add('hidden');
-      document.getElementById('arena-setup').classList.remove('hidden');
-    };
+      let isOk = false;
+      const notes = [];
+      if (q.kind === 'properties') {
+        let hits = 0;
+        PROPERTIES.forEach(p => {
+          if (q.analysis[p.id] === solo.selectedProps.includes(p.id)) hits++;
+          else notes.push(`<strong>${p.label}:</strong> ${q.analysis.explanations[p.id]}`);
+        });
+        isOk = hits === PROPERTIES.length;
+      } else {
+        isOk = solo.selectedOption === q.correctKey;
+        if (q.kind === 'counterexample') {
+          notes.push(`A seta faltante no grafo é (${q.missingPair[0]}, ${q.missingPair[1]}).`);
+        } else {
+          notes.push(`Reflexiva: ${q.analysis.explanations.reflexive}`);
+          notes.push(`Simétrica: ${q.analysis.explanations.symmetric}`);
+          notes.push(`Antissimétrica: ${q.analysis.explanations.antisymmetric}`);
+          notes.push(`Transitiva: ${q.analysis.explanations.transitive}`);
+        }
+      }
+
+      if (isOk) {
+        solo.streak += 1;
+        solo.correctCount += 1;
+        solo.score += 100 + (solo.streak - 1) * 20;
+      } else {
+        solo.streak = 0;
+      }
+
+      solo.answered = true;
+      const fb = document.getElementById('solo-feedback-box');
+      fb.classList.remove('hidden');
+      fb.className = `rounded-xl p-4 border space-y-1.5 animate-pop ${
+        isOk ? 'bg-emerald-950/45 border-emerald-500/50 text-emerald-200' : 'bg-rose-950/45 border-rose-500/50 text-rose-200'
+      }`;
+      fb.innerHTML = `
+        <div class="font-extrabold text-sm">${isOk ? '🎉 Excelente! Resposta correta!' : `👨‍🏫 Análise do ${PROFESSOR_NAME}:`}</div>
+        <ul class="text-xs text-slate-200 space-y-1">${notes.map(n => `<li>• ${n}</li>`).join('')}</ul>
+      `;
+      renderSoloQuestion();
+    }
+
+    function nextSoloQuestion() {
+      if (solo.idx + 1 >= TOTAL_QUESTIONS) {
+        document.getElementById('solo-active-grid').classList.add('hidden');
+        document.getElementById('solo-podium-box').classList.remove('hidden');
+        document.getElementById('solo-final-summary').innerHTML =
+          `Você acertou <strong>${solo.correctCount} de ${TOTAL_QUESTIONS}</strong> questões e acumulou <strong>${solo.score} pontos</strong>!`;
+        return;
+      }
+      solo.idx += 1;
+      solo.selectedProps = [];
+      solo.selectedOption = null;
+      solo.answered = false;
+      renderSoloQuestion();
+    }
 
     // =========================================================================
-    // 10. EXPLORADOR INTERATIVO DE GRAFOS
+    // 9. SANDBOX INTERATIVO DE DÍGRAFOS (GUIA DO PROFESSOR)
     // =========================================================================
-    let explorer = {
+    let sandbox = {
       n: 4,
       pairs: [[1, 1], [2, 2], [3, 3], [4, 4], [1, 2], [2, 1]],
-      originNode: null
+      origin: null
     };
 
-    window.setExplorerSize = function(n) {
-      explorer.n = n;
-      explorer.pairs = explorer.pairs.filter(([u, v]) => u <= n && v <= n);
-      explorer.originNode = null;
-      renderExplorer();
-    };
-
-    window.cancelExplorerSelection = function() {
-      explorer.originNode = null;
-      renderExplorer();
-    };
-
-    function onExplorerVertexClick(vId) {
-      if (explorer.originNode === null) {
-        explorer.originNode = vId;
-      } else {
-        const u = explorer.originNode;
-        const v = vId;
-        const idx = explorer.pairs.findIndex(p => p[0] === u && p[1] === v);
-        if (idx !== -1) {
-          explorer.pairs.splice(idx, 1);
-          notify(`Aresta (${u},${v}) removida do grafo.`, 'info');
-        } else {
-          explorer.pairs.push([u, v]);
-          explorer.pairs.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-          notify(`Aresta (${u},${v}) adicionada ao grafo!`, 'success');
-        }
-        explorer.originNode = null;
-      }
-      renderExplorer();
+    function setSandboxSize(n) {
+      sandbox.n = n;
+      sandbox.pairs = sandbox.pairs.filter(([u, v]) => u <= n && v <= n);
+      sandbox.origin = null;
+      renderSandbox();
     }
 
-    window.loadExplorerPreset = function(preset) {
-      const n = explorer.n;
+    function cancelSandboxOrigin() {
+      sandbox.origin = null;
+      renderSandbox();
+    }
+
+    function loadSandboxPreset(type) {
+      const n = sandbox.n;
       const nodes = Array.from({ length: n }, (_, i) => i + 1);
-      explorer.originNode = null;
-
-      if (preset === 'empty') {
-        explorer.pairs = [];
-      } else if (preset === 'equivalence') {
-        explorer.pairs = nodes.map(x => [x, x]);
-        explorer.pairs.push([1, 2], [2, 1]);
-        if (n === 4) explorer.pairs.push([3, 4], [4, 3]);
-      } else if (preset === 'partial') {
-        explorer.pairs = nodes.map(x => [x, x]);
-        explorer.pairs.push([1, 2], [1, 3]);
-        if (n === 4) explorer.pairs.push([1, 4], [2, 4], [3, 4]);
-      } else if (preset === 'total') {
-        explorer.pairs = [];
-        for (let i = 1; i <= n; i++) {
-          for (let j = i; j <= n; j++) explorer.pairs.push([i, j]);
-        }
+      sandbox.origin = null;
+      if (type === 'empty') sandbox.pairs = [];
+      else if (type === 'equivalence') {
+        sandbox.pairs = nodes.map(x => [x, x]);
+        sandbox.pairs.push([1, 2], [2, 1]);
+        if (n === 4) sandbox.pairs.push([3, 4], [4, 3]);
+      } else if (type === 'partial') {
+        sandbox.pairs = nodes.map(x => [x, x]);
+        sandbox.pairs.push([1, 2], [1, 3]);
+        if (n === 4) sandbox.pairs.push([1, 4], [2, 4], [3, 4]);
+      } else if (type === 'total') {
+        sandbox.pairs = [];
+        for (let i = 1; i <= n; i++) for (let j = i; j <= n; j++) sandbox.pairs.push([i, j]);
       }
-      explorer.pairs.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-      renderExplorer();
-    };
+      sandbox.pairs.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      renderSandbox();
+    }
 
-    window.applyExplorerClosure = function(type) {
-      const n = explorer.n;
-      const set = new Set(explorer.pairs.map(p => `${p[0]},${p[1]}`));
-      if (type === 'reflexive') {
-        for (let i = 1; i <= n; i++) set.add(`${i},${i}`);
-      } else if (type === 'symmetric') {
-        for (const [u, v] of explorer.pairs) set.add(`${v},${u}`);
-      } else if (type === 'transitive') {
-        let changed = true;
-        while (changed) {
-          changed = false;
-          const arr = Array.from(set).map(s => s.split(',').map(Number));
-          for (const [x, y] of arr) {
-            for (const [y2, z] of arr) {
-              if (y === y2 && !set.has(`${x},${z}`)) {
-                set.add(`${x},${z}`);
-                changed = true;
-              }
-            }
-          }
-        }
-      }
-      explorer.pairs = Array.from(set).map(s => s.split(',').map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-      renderExplorer();
-      notify('Fecho aplicado ao grafo!', 'success');
-    };
-
-    function renderExplorer() {
-      const { n, pairs, originNode } = explorer;
-      const analysis = analyzeGraphRelation(n, pairs);
-
-      const pill = document.getElementById('explorer-status-pill');
-      const cancelBtn = document.getElementById('explorer-cancel-btn');
-      if (originNode === null) {
-        pill.textContent = 'Passo 1: Clique em um vértice de origem';
-        cancelBtn.classList.add('hidden');
+    function onSandboxVertexClick(v) {
+      if (sandbox.origin === null) {
+        sandbox.origin = v;
       } else {
-        pill.textContent = `Origem (${originNode}) selecionada → Clique no destino (ou em ${originNode} para laço)`;
-        cancelBtn.classList.remove('hidden');
+        const u = sandbox.origin;
+        const idx = sandbox.pairs.findIndex(p => p[0] === u && p[1] === v);
+        if (idx !== -1) sandbox.pairs.splice(idx, 1);
+        else {
+          sandbox.pairs.push([u, v]);
+          sandbox.pairs.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+        }
+        sandbox.origin = null;
+      }
+      renderSandbox();
+    }
+
+    function renderSandbox() {
+      const analysis = analyzeRelation(sandbox.n, sandbox.pairs);
+      const hint = document.getElementById('sandbox-hint');
+      const cancel = document.getElementById('sandbox-cancel');
+
+      if (sandbox.origin === null) {
+        hint.textContent = 'Passo 1: Clique em um vértice de origem';
+        cancel.classList.add('hidden');
+      } else {
+        hint.textContent = `Origem (${sandbox.origin}) selecionada → Clique no destino (ou em ${sandbox.origin} para laço)`;
+        cancel.classList.remove('hidden');
       }
 
-      renderDigraphSVG(document.getElementById('explorer-graph-svg'), n, pairs, {
-        selectedNode: originNode,
+      renderDigraph(document.getElementById('sandbox-svg'), sandbox.n, sandbox.pairs, {
+        selectedNode: sandbox.origin,
         interactive: true,
-        onNodeClick: onExplorerVertexClick
+        onVertexClick: onSandboxVertexClick
       });
 
-      document.getElementById('explorer-pairs-text').textContent = formatPairsSet(pairs);
+      document.getElementById('sandbox-pairs').textContent = formatPairs(sandbox.pairs);
 
-      // Classificações estruturais
       const badges = [];
-      if (analysis.isEquivalence) {
-        badges.push(`<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-purple-500/20 text-purple-200 border border-purple-500/40">⚖️ Equivalência</span>`);
-      }
-      if (analysis.isTotalOrder) {
-        badges.push(`<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-sky-500/20 text-sky-200 border border-sky-500/40">📏 Ordem Total</span>`);
-      } else if (analysis.isPartialOrder) {
-        badges.push(`<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-500/40">🪜 Ordem Parcial</span>`);
-      }
-      document.getElementById('explorer-structural-badges').innerHTML = badges.join('');
+      if (analysis.isEquivalence) badges.push('<span class="px-2 py-0.5 rounded bg-purple-500/20 text-purple-200 text-xs font-bold border border-purple-500/40">⚖️ Equivalência</span>');
+      if (analysis.isTotalOrder) badges.push('<span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-200 text-xs font-bold border border-sky-500/40">📏 Ordem Total</span>');
+      else if (analysis.isPartialOrder) badges.push('<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-200 text-xs font-bold border border-emerald-500/40">🪜 Ordem Parcial</span>');
+      document.getElementById('sandbox-badges').innerHTML = badges.join('');
 
-      document.getElementById('explorer-properties-report').innerHTML = PROPERTIES_LIST.map(prop => {
-        const ok = analysis[prop.id];
+      document.getElementById('sandbox-report').innerHTML = PROPERTIES.map(p => {
+        const ok = analysis[p.id];
         return `
-          <div class="p-3 rounded-xl border ${ok ? 'bg-emerald-950/35 border-emerald-500/45' : 'bg-slate-900/80 border-slate-700/80'}">
-            <div class="flex items-center justify-between mb-1">
-              <div class="flex items-center gap-2">
-                <span class="font-bold text-sm ${ok ? 'text-emerald-300' : 'text-slate-200'}">${prop.label}</span>
-                <span class="font-mono text-[11px] text-slate-400">${prop.formula}</span>
-              </div>
-              <span class="px-2 py-0.5 rounded text-[11px] font-bold ${ok ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/15 text-rose-300'}">
-                ${ok ? '✓ SATISFAZ' : '✕ NÃO SATISFAZ'}
-              </span>
+          <div class="p-2.5 rounded-xl border ${ok ? 'bg-emerald-950/35 border-emerald-500/45' : 'bg-slate-900 border-slate-800'} flex items-center justify-between gap-2">
+            <div>
+              <div class="font-bold text-xs ${ok ? 'text-emerald-300' : 'text-slate-200'}">${p.label} <span class="font-mono text-[10px] text-slate-400">(${p.formula})</span></div>
+              <div class="text-[11px] text-slate-300">${analysis.explanations[p.id]}</div>
             </div>
-            <p class="text-xs text-slate-300 leading-relaxed">${analysis.explanations[prop.id]}</p>
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${ok ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/15 text-rose-300'}">${ok ? 'SIM' : 'NÃO'}</span>
           </div>
         `;
       }).join('');
     }
-
-    renderExplorer();
   </script>
 </body>
 </html>
