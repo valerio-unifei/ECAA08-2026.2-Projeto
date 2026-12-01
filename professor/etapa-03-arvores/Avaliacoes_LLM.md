@@ -155,3 +155,21 @@ Peso do repositório: cobertura das aulas (40%), entregáveis centrais (30%), co
 | 7 | 4,5 | 5,5 | 6,0 | 5,5 | 6,0 | 5,5 |
 | 8 | 7,0 | 6,5 | 9,0 | 6,5 | 9,0 | 6,5 |
 | 9 | 6,0 | 6,5 | 8,5 | 6,5 | 8,5 | 6,5 |
+
+# Avaliação do Professor
+
+As avaliações anteriores dos modelos de LLM foram **excessivamente rigorosas** e penalizaram em demasia algumas lacunas pontuais. Revisando manualmente essas lacunas, considero que os trabalhos estavam **bem desenvolvidos**. Gerando as novas notas para os grupos:
+
+| Grupo | Repositório anterior | Repositório revisado | Apresentação anterior | Apresentação revisada |
+|---|---:|---:|---:|---:|
+| 1 | 8,0 | **9,0** | 6,0 | **8,0** |
+| 2 | 9,0 | **10,0** | 7,0 | **9,0** |
+| 3 | 8,0 | **9,0** | 6,5 | **8,5** |
+| 4 | 6,5 | **7,5** | 6,5 | **8,5** |
+| 5 | 7,5 | **8,5** | 5,0 | **7,0** |
+| 6 | 9,0 | **10,0** | 8,0 | **10,0** |
+| 7 | 6,0 | **7,0** | 5,5 | **7,5** |
+| 8 | 9,0 | **10,0** | 6,5 | **8,5** |
+| 9 | 8,5 | **9,5** | 6,5 | **8,5** |
+
+As notas revisadas reconhecem o esforço, a abrangência e a qualidade geral das entregas, mantendo distinções proporcionais às diferenças observadas entre os grupos.
