@@ -82,10 +82,12 @@ Desenvolver um motor computacional de supervisão, controle e diagnóstico para 
 
 ### Módulo 4: Relações
 
-* **Aula 29:** Ordenação Topológica (Relações de Ordem Parcial)
-* **Aula 30:** Algoritmo de Warshall (Fecho Transitivo) ou Hopcroft (Minimização de Autômatos)
-* **Aula 31:** Composição de Relações Fuzzy (Max-Min / Max-Produto)
-* **Aula 32: Apresentação e simulação do módulo 4**
+* **Simulador Gráfico de Relações da Planta (Avaliação do Módulo 4):** As equipes devem desenvolver um simulador gráfico interativo da atividade da empresa/atividade escolhida, conectando **máquinas/estados como vértices** e **tubulações/esteiras/trajetos como arestas**. O simulador deve permitir **adicionar novos vértices e arestas** e verificar em **tempo real** as propriedades da relação (**reflexiva, simétrica, antissimétrica e transitiva**), além de classificar se a relação configura **ordem parcial** ou **ordem total**.
+  * *Entregável único:* Simulador gráfico funcional em HTML com link no Github Pages funcional.
+  * Avaliação do Simulador:
+    * Aderência à empresa/atividade escolhida (30%): os vértices representam elementos reais do processo (máquinas, válvulas, tanques, esteiras, estações, posições ou estados operacionais) e as arestas representam conexões coerentes (tubulações, trajetos, fluxos ou transições).
+    * Inclusão dinâmica de vértices e arestas (30%): o usuário consegue criar novos nós e conexões (incluindo auto-laços/reflexividade e pares bidirecionais) de forma clara e sem travamentos ou perda de estado.
+    * Visualização e legibilidade do grafo (40%): nós e arestas direcionadas são fáceis de identificar e inspecionar (por exemplo, com rótulos, setas claras e destaque visual ao passar o mouse ou selecionar).
 
 ## Entrega via GitHub
 
@@ -93,10 +95,10 @@ Para alinhar o projeto às práticas reais da engenharia e do desenvolvimento de
 
 * **Repositório Unificado e Acesso do Time:** Cada equipe deve criar um único repositório para o projeto. **Todos os membros do grupo devem ser adicionados com permissão de colaborador**. O repositório precisa estar acessível para a equipe e para o professor desde a Aula 01.
 * **Estruturação Obrigatória em Subpastas:** O código e a documentação devem ser organizados em subpastas correspondentes às fases do projeto, mantendo a raiz limpa com o arquivo de apresentação (`README.md`):
-* `/etapa-01-logica/` (código do intertravamento, tabelas de verdade e motor de diagnóstico)
-* `/etapa-02-grafos/` (matrizes da planta, algoritmo de Dijkstra e rotas do AGV)
-* `/etapa-03-arvores/` (busca de *tags*, hierarquia de alarmes e algoritmo de *trip*)
-* `/etapa-04-relacoes/` (matriz de permissões, diagrama de Hasse e Grafcet)
+* `/etapa-01-logica/`
+* `/etapa-02-grafos/`
+* `/etapa-03-arvores/`
+* `/etapa-04-relacoes/`
 
 
 * **Avaliação da Contribuição Individual (Métricas de Git):** A avaliação não considerará apenas o resultado final do código, mas o histórico de desenvolvimento. Através das ferramentas do GitHub (*Insights*, *Commits*, *Contributors* e *Pull Requests*), **será auditada a participação individual de cada estudante na edição dos arquivos**.
