@@ -1,0 +1,1830 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GTA Grafo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --gta-yellow: #facc15;
+      --gta-orange: #f97316;
+      --gta-red: #ef4444;
+      --gta-green: #22c55e;
+      --gta-cyan: #06b6d4;
+      --pager-bg: #1e2b18;
+      --pager-text: #84cc16;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #0b0d10;
+      color: #f3f4f6;
+      font-family: 'VT323', monospace;
+      overflow-x: hidden;
+    }
+
+    .font-arcade {
+      font-family: 'Press Start 2P', monospace;
+    }
+
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* CRT Scanlines subtis */
+    .crt-overlay {
+      pointer-events: none;
+      background: linear-gradient(
+        rgba(18, 16, 16, 0) 50%,
+        rgba(0, 0, 0, 0.22) 50%
+      );
+      background-size: 100% 4px;
+    }
+
+    /* Pager retro LCD */
+    .pager-screen {
+      background: radial-gradient(circle at center, #26381e 0%, #152110 100%);
+      border: 3px solid #3f6212;
+      box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.85), 0 0 12px rgba(132, 204, 22, 0.2);
+      color: #a3e635;
+      text-shadow: 0 0 6px rgba(163, 230, 53, 0.55);
+    }
+
+    /* Botões estilo arcade */
+    .btn-arcade {
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.12s ease;
+      border-bottom-width: 4px;
+    }
+    .btn-arcade:hover:not(:disabled) {
+      filter: brightness(1.1);
+      transform: translateY(-1px);
+    }
+    .btn-arcade:active:not(:disabled) {
+      transform: translateY(2px);
+      border-bottom-width: 1px;
+    }
+    .btn-arcade:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Animação banner Wasted / Mission Passed */
+    @keyframes bannerPop {
+      0% { transform: scale(0.6) rotate(-3deg); opacity: 0; }
+      70% { transform: scale(1.06) rotate(1deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+    .animate-banner {
+      animation: bannerPop 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Estrela piscando */
+    @keyframes starPulse {
+      0%, 100% { transform: scale(1); filter: drop-shadow(0 0 4px #facc15); }
+      50% { transform: scale(1.22); filter: drop-shadow(0 0 10px #ef4444); }
+    }
+    .star-active {
+      animation: starPulse 0.9s infinite ease-in-out;
+    }
+
+    /* Scrollbar estilizada */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #111827;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #374151;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #facc15;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-zinc-950 text-zinc-100">
+
+  <!-- TOP HUD ESTILO GTA 1 (1997) -->
+  <header class="w-full bg-zinc-900 border-b-4 border-yellow-500 px-3 py-2.5 shadow-lg z-20">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      
+      <!-- Logo & Subtítulo -->
+      <div class="flex items-center gap-3">
+        <div class="bg-yellow-400 text-zinc-950 px-2.5 py-1.5 rounded border-2 border-zinc-950 shadow font-arcade text-xs sm:text-sm tracking-tighter">
+          GTA
+        </div>
+        <div>
+          <h1 class="font-arcade text-xs sm:text-base text-yellow-400 tracking-wide leading-tight">
+            DISCRETE RELATIONS
+          </h1>
+          <p class="text-sm sm:text-base text-zinc-400 leading-none">
+            Liberty Sets &amp; Digraph City • 1997 Edition
+          </p>
+        </div>
+      </div>
+
+      <!-- Seletor de Modo -->
+      <div class="flex items-center gap-2 bg-zinc-950 p-1 rounded-lg border border-zinc-700">
+        <button id="btnModeCampaign" onclick="switchGameMode('campaign')"
+          class="btn-arcade px-3 py-1.5 rounded text-xs font-arcade bg-yellow-500 text-zinc-950 border-yellow-700">
+          📟 MISSÕES
+        </button>
+        <button id="btnModeSandbox" onclick="switchGameMode('sandbox')"
+          class="btn-arcade px-3 py-1.5 rounded text-xs font-arcade bg-zinc-800 text-zinc-300 border-zinc-950">
+          🗺️ SANDBOX
+        </button>
+      </div>
+
+      <!-- HUD Numérico (Grana, Multiplicador, Procurado, Som) -->
+      <div class="flex items-center gap-3 sm:gap-5">
+        <!-- Pontuação em Dólares -->
+        <div class="text-right">
+          <div class="text-xs text-zinc-400 uppercase tracking-wider leading-none">Grana</div>
+          <div id="hudCash" class="font-arcade text-sm sm:text-lg text-emerald-400 drop-shadow">
+            $000,500
+          </div>
+        </div>
+
+        <!-- Multiplicador -->
+        <div class="text-center bg-zinc-950 px-2.5 py-1 rounded border border-zinc-700">
+          <div class="text-[11px] text-zinc-400 leading-none">MULT</div>
+          <div id="hudMult" class="font-arcade text-xs sm:text-sm text-orange-400">1x</div>
+        </div>
+
+        <!-- Estrelas de Procurado (Erros) -->
+        <div class="flex flex-col items-end">
+          <div class="text-[11px] text-zinc-400 uppercase leading-none mb-0.5">Procurado</div>
+          <div id="hudStars" class="flex items-center gap-0.5 text-base sm:text-lg" title="Cada erro aumenta o nível de procurado da polícia!">
+            <span class="text-zinc-700">★</span>
+            <span class="text-zinc-700">★</span>
+            <span class="text-zinc-700">★</span>
+            <span class="text-zinc-700">★</span>
+            <span class="text-zinc-700">★</span>
+          </div>
+        </div>
+
+        <!-- Botão de Áudio -->
+        <button id="btnAudio" onclick="toggleAudio()"
+          class="btn-arcade bg-zinc-800 hover:bg-zinc-700 text-yellow-400 border-zinc-950 px-2.5 py-2 rounded-lg text-base"
+          title="Ativar/Desativar Efeitos Sonoros">
+          🔊
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ÁREA PRINCIPAL -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+    
+    <!-- COLUNA ESQUERDA / CENTRAL: MAPA TOP-DOWN DA CIDADE (7 colunas) -->
+    <section class="lg:col-span-7 flex flex-col gap-3">
+      
+      <!-- Barra de Instruções Rápidas acima do Mapa -->
+      <div class="bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-base sm:text-lg">
+        <div class="flex items-center gap-2">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-yellow-400 animate-ping"></span>
+          <span id="mapHintText" class="text-zinc-200">
+            Clique em um <strong class="text-yellow-400">Esconderijo (origem)</strong> e depois no <strong class="text-cyan-400">destino</strong>. Clique 2x no mesmo para <strong class="text-emerald-400">laço</strong>.
+          </span>
+        </div>
+        <button onclick="clearCurrentSelection()" class="text-xs font-arcade bg-zinc-800 hover:bg-zinc-700 text-zinc-300 px-2 py-1 rounded border border-zinc-600">
+          LIMPAR SELEÇÃO
+        </button>
+      </div>
+
+      <!-- Container do Canvas Top-Down -->
+      <div id="canvasWrapper" class="relative w-full aspect-[4/3] sm:aspect-[16/11] bg-zinc-900 rounded-xl border-4 border-zinc-800 shadow-2xl overflow-hidden">
+        <canvas id="cityCanvas" class="w-full h-full block cursor-pointer"></canvas>
+        
+        <!-- Scanlines retrô sobre o mapa -->
+        <div class="crt-overlay absolute inset-0"></div>
+
+        <!-- Legenda Flutuante no canto inferior esquerdo do mapa -->
+        <div class="absolute bottom-2.5 left-2.5 bg-zinc-950/85 backdrop-blur-sm border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm flex flex-wrap items-center gap-3 pointer-events-none">
+          <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-yellow-400 inline-block border border-black"></span> Esconderijo (∈ A)</span>
+          <span class="flex items-center gap-1"><span class="w-3 h-1 bg-cyan-400 inline-block"></span> Rota (a,b) ∈ R</span>
+          <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full border-2 border-emerald-400 inline-block"></span> Laço (a,a)</span>
+        </div>
+
+        <!-- Overlay de Resultado da Missão (MISSION PASSED / BUSTED) -->
+        <div id="missionBanner" class="hidden absolute inset-0 bg-black/75 backdrop-blur-xs flex flex-col items-center justify-center p-4 text-center z-30">
+          <div id="bannerBox" class="animate-banner bg-zinc-900 border-4 border-yellow-400 rounded-xl p-5 max-w-md w-full shadow-2xl">
+            <div id="bannerTitle" class="font-arcade text-xl sm:text-2xl text-yellow-400 mb-2">
+              MISSION PASSED!
+            </div>
+            <div id="bannerReward" class="font-arcade text-sm text-emerald-400 mb-3">
+              +$1,000
+            </div>
+            <p id="bannerDesc" class="text-lg sm:text-xl text-zinc-200 mb-4 leading-snug">
+              Relação validada com sucesso pela cúpula da cidade!
+            </p>
+            <div class="flex flex-wrap justify-center gap-3">
+              <button id="btnBannerNext" onclick="handleBannerPrimaryAction()"
+                class="btn-arcade font-arcade text-xs bg-emerald-500 text-zinc-950 border-emerald-700 px-4 py-2.5 rounded-lg">
+                PRÓXIMA MISSÃO ▶
+              </button>
+              <button onclick="closeMissionBanner()"
+                class="btn-arcade font-arcade text-xs bg-zinc-700 text-zinc-100 border-zinc-900 px-3 py-2.5 rounded-lg">
+                VER MAPA
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Barra de Ferramentas abaixo do Mapa -->
+      <div class="bg-zinc-900 border border-zinc-700 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnResetEdges" onclick="resetUserRelation()"
+            class="btn-arcade font-arcade text-[11px] bg-zinc-800 hover:bg-zinc-700 text-amber-300 border-zinc-950 px-3 py-2 rounded-lg">
+            ↺ REINICIAR REDE
+          </button>
+          <button id="btnClearAllEdges" onclick="clearAllEdges()"
+            class="btn-arcade font-arcade text-[11px] bg-zinc-800 hover:bg-zinc-700 text-red-400 border-zinc-950 px-3 py-2 rounded-lg">
+            ✕ APAGAR ROTAS
+          </button>
+        </div>
+
+        <!-- Botão Principal de Verificação (Modo Missões) -->
+        <button id="btnVerifyMission" onclick="verifyCurrentMission()"
+          class="btn-arcade font-arcade text-xs bg-yellow-400 hover:bg-yellow-300 text-zinc-950 border-yellow-600 px-4 py-2.5 rounded-lg shadow-lg">
+          ✔ ENTREGAR CARGA (VERIFICAR)
+        </button>
+      </div>
+    </section>
+
+    <!-- COLUNA DIREITA: PAGER / PAINEL DE CONJUNTOS, MATRIZ E PROPRIEDADES (5 colunas) -->
+    <aside class="lg:col-span-5 flex flex-col gap-3">
+
+      <!-- PAINEL DO MODO MISSÕES (PAGER RETRO) -->
+      <div id="campaignPanel" class="bg-zinc-900 border-2 border-zinc-700 rounded-xl p-3.5 shadow-lg flex flex-col gap-3">
+        
+        <!-- Cabeçalho do Pager + Seletor de Fases -->
+        <div class="flex items-center justify-between gap-2 border-b border-zinc-800 pb-2">
+          <div class="flex items-center gap-2">
+            <span class="text-lg">📟</span>
+            <span class="font-arcade text-xs text-lime-400">PAGER DA GANGUE</span>
+          </div>
+          <!-- Botões 1..6 das missões -->
+          <div id="missionSelectorBar" class="flex items-center gap-1"></div>
+        </div>
+
+        <!-- Tela LCD do Pager -->
+        <div class="pager-screen rounded-lg p-3 relative overflow-hidden">
+          <div class="flex items-center justify-between text-xs uppercase tracking-widest opacity-80 mb-1">
+            <span id="pagerMissionTag">MISSÃO 01 / 06</span>
+            <span id="pagerPropertyBadge" class="bg-lime-950/80 border border-lime-500/50 px-2 py-0.5 rounded text-lime-300">
+              REFLEXIVIDADE
+            </span>
+          </div>
+          <h2 id="pagerTitle" class="font-arcade text-xs sm:text-sm text-lime-300 mb-1.5 leading-relaxed">
+            TERRITÓRIO PROTEGIDO
+          </h2>
+          <p id="pagerBriefing" class="text-lg sm:text-xl leading-snug text-lime-100">
+            Carregando transmissão...
+          </p>
+          <div id="pagerMathRule" class="mt-2 pt-2 border-t border-lime-700/50 font-mono-tech text-xs text-lime-300">
+            ∀a ∈ A, (a, a) ∈ R
+          </div>
+        </div>
+
+        <!-- Área Especial para Missão 6 (Inspeção / Classificação & Contraexemplo) -->
+        <div id="inspectionControls" class="hidden bg-zinc-950 border border-cyan-700/70 rounded-lg p-3 flex flex-col gap-2.5">
+          <div class="text-xs font-arcade text-cyan-400">
+            1. MARQUE AS PROPRIEDADES VÁLIDAS NESTA REDE:
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-base">
+            <label class="flex items-center gap-2 bg-zinc-900 px-2.5 py-1.5 rounded border border-zinc-700 cursor-pointer hover:border-cyan-500">
+              <input type="checkbox" id="chkPropRef" class="accent-cyan-400 w-4 h-4">
+              <span>Reflexiva</span>
+            </label>
+            <label class="flex items-center gap-2 bg-zinc-900 px-2.5 py-1.5 rounded border border-zinc-700 cursor-pointer hover:border-cyan-500">
+              <input type="checkbox" id="chkPropSym" class="accent-cyan-400 w-4 h-4">
+              <span>Simétrica</span>
+            </label>
+            <label class="flex items-center gap-2 bg-zinc-900 px-2.5 py-1.5 rounded border border-zinc-700 cursor-pointer hover:border-cyan-500">
+              <input type="checkbox" id="chkPropAnti" class="accent-cyan-400 w-4 h-4">
+              <span>Antissimétrica</span>
+            </label>
+            <label class="flex items-center gap-2 bg-zinc-900 px-2.5 py-1.5 rounded border border-zinc-700 cursor-pointer hover:border-cyan-500">
+              <input type="checkbox" id="chkPropTrans" class="accent-cyan-400 w-4 h-4">
+              <span>Transitiva</span>
+            </label>
+          </div>
+
+          <div class="text-xs font-arcade text-amber-400 mt-1">
+            2. APONTE UM PAR CONTRAEXEMPLO DA FALHA:
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="selectCounterexample" class="flex-1 bg-zinc-900 border border-zinc-700 rounded px-2.5 py-1.5 text-base text-zinc-100 font-mono-tech">
+              <option value="">-- Selecione o par ordenado (a, b) --</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Feedback Detalhado da Verificação -->
+        <div id="feedbackBox" class="hidden rounded-lg p-3 border text-base sm:text-lg leading-snug"></div>
+      </div>
+
+      <!-- PAINEL DO MODO SANDBOX / EXPLORADOR LIVRE -->
+      <div id="sandboxPanel" class="hidden bg-zinc-900 border-2 border-cyan-700/70 rounded-xl p-3.5 shadow-lg flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-2">
+          <div class="flex items-center gap-2">
+            <span class="text-lg">🗺️</span>
+            <span class="font-arcade text-xs text-cyan-400">EXPLORADOR LIVRE</span>
+          </div>
+          <!-- Tamanho do Conjunto A -->
+          <div class="flex items-center gap-1.5 text-sm">
+            <span class="text-zinc-400">|A| =</span>
+            <button onclick="setSandboxSize(3)" id="btnSize3" class="px-2 py-0.5 rounded font-arcade text-xs bg-zinc-800 border border-zinc-600">3</button>
+            <button onclick="setSandboxSize(4)" id="btnSize4" class="px-2 py-0.5 rounded font-arcade text-xs bg-cyan-500 text-zinc-950 font-bold">4</button>
+            <button onclick="setSandboxSize(5)" id="btnSize5" class="px-2 py-0.5 rounded font-arcade text-xs bg-zinc-800 border border-zinc-600">5</button>
+          </div>
+        </div>
+
+        <!-- Botões de Fechamento (Closures) -->
+        <div>
+          <div class="text-xs text-zinc-400 uppercase mb-1.5">Aplicar Fechos Automáticos na Rede:</div>
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="applyClosure('reflexive')"
+              class="btn-arcade bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-800 rounded-lg py-1.5 px-2 text-xs font-arcade">
+              + REFLEXIVO
+            </button>
+            <button onclick="applyClosure('symmetric')"
+              class="btn-arcade bg-sky-600 hover:bg-sky-500 text-white border-sky-800 rounded-lg py-1.5 px-2 text-xs font-arcade">
+              + SIMÉTRICO
+            </button>
+            <button onclick="applyClosure('transitive')"
+              class="btn-arcade bg-amber-500 hover:bg-amber-400 text-zinc-950 border-amber-700 rounded-lg py-1.5 px-2 text-xs font-arcade">
+              + TRANSITIVO
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- REPRESENTAÇÃO FORMAL DE CONJUNTOS & MATRIZ BOOLEANA (SEMPRE VISÍVEL) -->
+      <div class="bg-zinc-900 border border-zinc-700 rounded-xl p-3.5 shadow-lg flex flex-col gap-3">
+        
+        <!-- Notação Matemática A e R -->
+        <div class="bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 font-mono-tech text-xs sm:text-sm space-y-1.5">
+          <div class="flex items-start gap-2">
+            <span class="text-yellow-400 font-bold shrink-0">A =</span>
+            <span id="displaySetA" class="text-zinc-200 break-all">{1, 2, 3, 4}</span>
+          </div>
+          <div class="flex items-start gap-2">
+            <span class="text-cyan-400 font-bold shrink-0">R =</span>
+            <span id="displaySetR" class="text-cyan-200 break-all max-h-20 overflow-y-auto block">∅</span>
+          </div>
+        </div>
+
+        <!-- Matriz Booleana M_R + Status das Propriedades em Tempo Real -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+          
+          <!-- Matriz Booleana Clicável -->
+          <div class="bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 flex flex-col items-center">
+            <div class="text-xs font-arcade text-zinc-400 mb-2 flex items-center gap-1">
+              <span>MATRIZ M<sub class="text-[10px]">R</sub></span>
+              <span class="text-[11px] font-sans text-zinc-500">(clicável)</span>
+            </div>
+            <div id="booleanMatrixContainer" class="overflow-x-auto"></div>
+          </div>
+
+          <!-- Painel de Diagnóstico de Propriedades -->
+          <div class="bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 flex flex-col gap-1.5">
+            <div class="text-xs font-arcade text-zinc-400 mb-1">DIAGNÓSTICO</div>
+            <div id="livePropertiesList" class="space-y-1 text-sm"></div>
+          </div>
+        </div>
+
+        <!-- Contraexemplo em Tempo Real -->
+        <div id="liveCounterexampleBox" class="bg-zinc-950/90 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-zinc-300 leading-snug">
+          Analisando estrutura da relação...
+        </div>
+      </div>
+
+    </aside>
+  </main>
+
+  <script>
+    /* =========================================================================
+       1. SISTEMA DE ÁUDIO RETRO SINTETIZADO (WEB AUDIO API)
+       ========================================================================= */
+    const SoundFX = {
+      ctx: null,
+      muted: false,
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      },
+
+      playTone(freq, type = 'square', duration = 0.1, delay = 0, gainVal = 0.08) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(gainVal, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + duration);
+      },
+
+      clickNode() {
+        this.playTone(520, 'square', 0.06, 0, 0.06);
+      },
+
+      addEdge() {
+        this.playTone(440, 'triangle', 0.07, 0, 0.09);
+        this.playTone(660, 'triangle', 0.09, 0.06, 0.09);
+      },
+
+      removeEdge() {
+        this.playTone(360, 'sawtooth', 0.08, 0, 0.06);
+        this.playTone(240, 'sawtooth', 0.09, 0.06, 0.06);
+      },
+
+      pagerBeep() {
+        this.playTone(980, 'square', 0.07, 0, 0.06);
+        this.playTone(980, 'square', 0.07, 0.11, 0.06);
+      },
+
+      policeSiren() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(580, now);
+        osc.frequency.linearRampToValueAtTime(880, now + 0.18);
+        osc.frequency.linearRampToValueAtTime(520, now + 0.36);
+        osc.frequency.linearRampToValueAtTime(860, now + 0.54);
+
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.58);
+      },
+
+      missionPassed() {
+        const notes = [523.25, 659.25, 783.99, 1046.50];
+        notes.forEach((n, idx) => {
+          this.playTone(n, 'square', 0.14, idx * 0.09, 0.08);
+        });
+      }
+    };
+
+    function toggleAudio() {
+      SoundFX.muted = !SoundFX.muted;
+      const btn = document.getElementById('btnAudio');
+      btn.textContent = SoundFX.muted ? '🔇' : '🔊';
+      if (!SoundFX.muted) SoundFX.clickNode();
+    }
+
+    /* =========================================================================
+       2. DEFINIÇÃO DAS 6 MISSÕES DA CAMPANHA (PAGER)
+       ========================================================================= */
+    const MISSIONS = [
+      {
+        id: 1,
+        code: 'MISSÃO 01 / 06',
+        badge: 'REFLEXIVIDADE',
+        title: 'TERRITÓRIO PROTEGIDO',
+        briefing: 'Cada esconderijo do conjunto A precisa garantir sua própria segurança interna. Adicione rotas próprias (laços a → a) em TODOS os pontos da cidade.',
+        mathRule: 'Reflexiva: ∀a ∈ A, (a, a) ∈ R',
+        elements: ['1', '2', '3', '4'],
+        initialEdges: [
+          ['1', '1'],
+          ['1', '2'],
+          ['3', '4']
+        ],
+        editable: true,
+        reward: 1000,
+        validate(elements, edgesSet) {
+          const missing = [];
+          for (const a of elements) {
+            if (!edgesSet.has(`${a},${a}`)) {
+              missing.push(`(${a},${a})`);
+            }
+          }
+          if (missing.length === 0) {
+            return {
+              ok: true,
+              message: 'Todos os esconderijos possuem laços próprios! A relação agora é REFLEXIVA.'
+            };
+          }
+          return {
+            ok: false,
+            message: `Ainda faltam laços próprios nos pontos: ${missing.join(', ')}. Clique duas vezes sobre cada ponto sem laço.`
+          };
+        }
+      },
+      {
+        id: 2,
+        code: 'MISSÃO 02 / 06',
+        badge: 'SIMETRIA',
+        title: 'ACORDO DE MÃO DUPLA',
+        briefing: 'Trégua entre as gangues: toda rota de ida a → b precisa ter uma rota de volta b → a. Complete as conexões para tornar R simétrica.',
+        mathRule: 'Simétrica: ∀a,b ∈ A, (a,b) ∈ R ⇒ (b,a) ∈ R',
+        elements: ['1', '2', '3', '4'],
+        initialEdges: [
+          ['1', '2'],
+          ['2', '3'],
+          ['4', '1'],
+          ['3', '3']
+        ],
+        editable: true,
+        reward: 1500,
+        validate(elements, edgesSet) {
+          const missing = [];
+          for (const key of edgesSet) {
+            const [a, b] = key.split(',');
+            if (a !== b && !edgesSet.has(`${b},${a}`)) {
+              missing.push(`(${b},${a}) para compensar (${a},${b})`);
+            }
+          }
+          if (missing.length === 0) {
+            return {
+              ok: true,
+              message: 'Todas as rotas possuem ida e volta! Relação SIMÉTRICA estabelecida.'
+            };
+          }
+          return {
+            ok: false,
+            message: `Faltam rotas de retorno: ${missing.join('; ')}.`
+          };
+        }
+      },
+      {
+        id: 3,
+        code: 'MISSÃO 03 / 06',
+        badge: 'ANTISSIMETRIA',
+        title: 'HIERARQUIA DO CARTEL',
+        briefing: 'No cartel não existe igualdade entre chefes distintos! Remova uma das rotas em cada par de mão dupla (a ≠ b) para tornar R antissimétrica. Laços (a,a) são permitidos.',
+        mathRule: 'Antissimétrica: ∀a,b ∈ A, ((a,b) ∈ R ∧ (b,a) ∈ R) ⇒ a = b',
+        elements: ['1', '2', '3', '4'],
+        initialEdges: [
+          ['1', '2'],
+          ['2', '1'],
+          ['2', '3'],
+          ['3', '4'],
+          ['4', '3'],
+          ['1', '1']
+        ],
+        editable: true,
+        reward: 2000,
+        validate(elements, edgesSet) {
+          const conflicts = [];
+          for (const key of edgesSet) {
+            const [a, b] = key.split(',');
+            if (a < b && edgesSet.has(`${b},${a}`)) {
+              conflicts.push(`(${a},${b}) e (${b},${a})`);
+            }
+          }
+          if (conflicts.length === 0) {
+            return {
+              ok: true,
+              message: 'Nenhuma mão dupla entre elementos distintos! Hierarquia ANTISSIMÉTRICA concluída.'
+            };
+          }
+          return {
+            ok: false,
+            message: `Ainda há rotas de mão dupla proibidas entre pontos distintos: ${conflicts.join(', ')}. Clique em uma das setas para removê-la.`
+          };
+        }
+      },
+      {
+        id: 4,
+        code: 'MISSÃO 04 / 06',
+        badge: 'TRANSITIVIDADE',
+        title: 'ATALHOS DA MÁFIA',
+        briefing: 'Sempre que um mensageiro puder ir de a → b e de b → c, ele precisa de um atalho direto a → c. Complete o FECHO TRANSITIVO da rede.',
+        mathRule: 'Transitiva: ∀a,b,c ∈ A, ((a,b) ∈ R ∧ (b,c) ∈ R) ⇒ (a,c) ∈ R',
+        elements: ['1', '2', '3', '4'],
+        initialEdges: [
+          ['1', '2'],
+          ['2', '3'],
+          ['3', '4']
+        ],
+        editable: true,
+        reward: 2500,
+        validate(elements, edgesSet) {
+          const missing = [];
+          for (const a of elements) {
+            for (const b of elements) {
+              if (!edgesSet.has(`${a},${b}`)) continue;
+              for (const c of elements) {
+                if (edgesSet.has(`${b},${c}`) && !edgesSet.has(`${a},${c}`)) {
+                  missing.push(`(${a},${c}) via ${a}→${b}→${c}`);
+                }
+              }
+            }
+          }
+          if (missing.length === 0) {
+            return {
+              ok: true,
+              message: 'Todos os atalhos de 2 ou mais passos foram conectados! Relação TRANSITIVA completa.'
+            };
+          }
+          return {
+            ok: false,
+            message: `Ainda faltam atalhos transitivos: ${missing.slice(0, 3).join('; ')}${missing.length > 3 ? '...' : ''}.`
+          };
+        }
+      },
+      {
+        id: 5,
+        code: 'MISSÃO 05 / 06',
+        badge: 'EQUIVALÊNCIA',
+        title: 'SINDICATO COMPLETO',
+        briefing: 'Feche o acordo definitivo: transforme esta rede em uma RELAÇÃO DE EQUIVALÊNCIA (Reflexiva + Simétrica + Transitiva), formando cliques isolados (classes de equivalência).',
+        mathRule: 'Equivalência = Reflexiva ∧ Simétrica ∧ Transitiva',
+        elements: ['1', '2', '3', '4'],
+        initialEdges: [
+          ['1', '2'],
+          ['3', '4']
+        ],
+        editable: true,
+        reward: 3500,
+        validate(elements, edgesSet) {
+          const analysis = analyzeRelation(elements, edgesSet);
+          if (analysis.isEquivalence) {
+            const classes = getEquivalenceClasses(elements, edgesSet);
+            return {
+              ok: true,
+              message: `Sindicato fechado! Partição em classes de equivalência: ${classes.map(c => `{${c.join(',')}}`).join(' e ')}.`
+            };
+          }
+          const reasons = [];
+          if (!analysis.reflexive) reasons.push(`Falta reflexividade: ${analysis.counterexamples.reflexive}`);
+          if (!analysis.symmetric) reasons.push(`Falta simetria: ${analysis.counterexamples.symmetric}`);
+          if (!analysis.transitive) reasons.push(`Falta transitividade: ${analysis.counterexamples.transitive}`);
+          return {
+            ok: false,
+            message: `Ainda não é relação de equivalência. ${reasons[0]}`
+          };
+        }
+      },
+      {
+        id: 6,
+        code: 'MISSÃO 06 / 06',
+        badge: 'INSPEÇÃO POLICIAL',
+        title: 'AUDITORIA DO DETETIVE',
+        briefing: 'A polícia interceptou o mapa acima! Marque TODAS as propriedades que esta relação possui e aponte o par ordenado que prova a falha de transitividade.',
+        mathRule: 'Inspeção: Analise M_R e o digrafo sem alterar as rotas',
+        elements: ['1', '2', '3', '4'],
+        initialEdges: [
+          ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'],
+          ['1', '2'], ['2', '1'],
+          ['2', '3'], ['3', '2']
+        ],
+        editable: false,
+        expectedProps: {
+          reflexive: true,
+          symmetric: true,
+          antisymmetric: false,
+          transitive: false
+        },
+        validCounterexamples: ['1,3', '3,1'],
+        reward: 5000,
+        validate() {
+          const ref = document.getElementById('chkPropRef').checked;
+          const sym = document.getElementById('chkPropSym').checked;
+          const anti = document.getElementById('chkPropAnti').checked;
+          const trans = document.getElementById('chkPropTrans').checked;
+          const ce = document.getElementById('selectCounterexample').value;
+
+          const propsMatch =
+            ref === true &&
+            sym === true &&
+            anti === false &&
+            trans === false;
+
+          if (!propsMatch) {
+            return {
+              ok: false,
+              message: 'Classificação incorreta! Dica: Observe a diagonal (todos têm laço?), se toda seta tem volta, se há mão dupla entre distintos e se existe caminho 1→2→3 sem atalho 1→3.'
+            };
+          }
+
+          if (!this.validCounterexamples.includes(ce)) {
+            return {
+              ok: false,
+              message: 'As propriedades estão certas, mas o contraexemplo está incorreto! Como existem (1,2) e (2,3), qual par ordenado deveria existir para ser transitiva?'
+            };
+          }
+
+          return {
+            ok: true,
+            message: `Auditoria perfeita! A relação é Reflexiva e Simétrica, mas falha na Transitividade por falta de (${ce.replace(',', ', ')}).`
+          };
+        }
+      }
+    ];
+
+    /* =========================================================================
+       3. ESTADO GLOBAL DO JOGO
+       ========================================================================= */
+    const state = {
+      mode: 'campaign', // 'campaign' | 'sandbox'
+      currentMissionIndex: 0,
+      completedMissions: new Set(),
+      cash: 500,
+      multiplier: 1,
+      wantedLevel: 0,
+      elements: ['1', '2', '3', '4'],
+      edges: new Set(), // Strings no formato "a,b"
+      selectedNode: null,
+      hoverNode: null,
+      hoverEdge: null,
+      nodePositions: {}, // { '1': {x, y}, ... } em coordenadas normalizadas [0..1]
+      cars: [],
+      policeCars: [],
+      lastTime: 0
+    };
+
+    /* =========================================================================
+       4. MOTOR DE MATEMÁTICA DISCRETA (PROPRIEDADES, FECHOS & CLASSES)
+       ========================================================================= */
+    function analyzeRelation(elements, edgesSet) {
+      let reflexive = true;
+      let irreflexive = true;
+      let symmetric = true;
+      let antisymmetric = true;
+      let transitive = true;
+
+      const counterexamples = {
+        reflexive: null,
+        irreflexive: null,
+        symmetric: null,
+        antisymmetric: null,
+        transitive: null
+      };
+
+      // 1. Reflexiva e Irreflexiva
+      for (const a of elements) {
+        const hasLoop = edgesSet.has(`${a},${a}`);
+        if (!hasLoop && reflexive) {
+          reflexive = false;
+          counterexamples.reflexive = `Falta o laço (${a},${a}).`;
+        }
+        if (hasLoop && irreflexive) {
+          irreflexive = false;
+          counterexamples.irreflexive = `Existe o laço (${a},${a}).`;
+        }
+      }
+
+      // 2. Simétrica e Antissimétrica
+      for (const key of edgesSet) {
+        const [a, b] = key.split(',');
+        if (a !== b) {
+          const hasReverse = edgesSet.has(`${b},${a}`);
+          if (!hasReverse && symmetric) {
+            symmetric = false;
+            counterexamples.symmetric = `Existe (${a},${b}), mas falta (${b},${a}).`;
+          }
+          if (hasReverse && antisymmetric) {
+            antisymmetric = false;
+            counterexamples.antisymmetric = `Existem (${a},${b}) e (${b},${a}) com ${a} ≠ ${b}.`;
+          }
+        }
+      }
+
+      // 3. Transitiva
+      for (const a of elements) {
+        for (const b of elements) {
+          if (!edgesSet.has(`${a},${b}`)) continue;
+          for (const c of elements) {
+            if (edgesSet.has(`${b},${c}`) && !edgesSet.has(`${a},${c}`)) {
+              if (transitive) {
+                transitive = false;
+                counterexamples.transitive = `Falta (${a},${c}) pois existem (${a},${b}) e (${b},${c}).`;
+              }
+            }
+          }
+        }
+      }
+
+      const isEquivalence = reflexive && symmetric && transitive;
+      const isPartialOrder = reflexive && antisymmetric && transitive;
+
+      return {
+        reflexive,
+        irreflexive,
+        symmetric,
+        antisymmetric,
+        transitive,
+        isEquivalence,
+        isPartialOrder,
+        counterexamples
+      };
+    }
+
+    function getEquivalenceClasses(elements, edgesSet) {
+      const visited = new Set();
+      const classes = [];
+      for (const a of elements) {
+        if (visited.has(a)) continue;
+        const eqClass = elements.filter(b => edgesSet.has(`${a},${b}`));
+        eqClass.forEach(x => visited.add(x));
+        classes.push(eqClass);
+      }
+      return classes;
+    }
+
+    function applyClosure(type) {
+      if (state.mode === 'campaign' && !MISSIONS[state.currentMissionIndex].editable) return;
+      SoundFX.addEdge();
+
+      if (type === 'reflexive') {
+        for (const a of state.elements) {
+          state.edges.add(`${a},${a}`);
+        }
+      } else if (type === 'symmetric') {
+        const toAdd = [];
+        for (const key of state.edges) {
+          const [a, b] = key.split(',');
+          toAdd.push(`${b},${a}`);
+        }
+        toAdd.forEach(k => state.edges.add(k));
+      } else if (type === 'transitive') {
+        // Algoritmo de Warshall
+        const n = state.elements.length;
+        for (let k = 0; k < n; k++) {
+          for (let i = 0; i < n; i++) {
+            for (let j = 0; j < n; j++) {
+              const a = state.elements[i];
+              const b = state.elements[k];
+              const c = state.elements[j];
+              if (state.edges.has(`${a},${b}`) && state.edges.has(`${b},${c}`)) {
+                state.edges.add(`${a},${c}`);
+              }
+            }
+          }
+        }
+      }
+
+      syncAllUI();
+    }
+
+    /* =========================================================================
+       5. POSICIONAMENTO DOS ESCONDERIJOS E TRÁFEGO TOP-DOWN (GTA 1 CITY)
+       ========================================================================= */
+    function computeNodeLayout(elements) {
+      const layouts = {
+        3: [
+          { x: 0.28, y: 0.30 },
+          { x: 0.72, y: 0.30 },
+          { x: 0.50, y: 0.72 }
+        ],
+        4: [
+          { x: 0.26, y: 0.28 },
+          { x: 0.74, y: 0.28 },
+          { x: 0.74, y: 0.72 },
+          { x: 0.26, y: 0.72 }
+        ],
+        5: [
+          { x: 0.50, y: 0.20 },
+          { x: 0.78, y: 0.42 },
+          { x: 0.67, y: 0.76 },
+          { x: 0.33, y: 0.76 },
+          { x: 0.22, y: 0.42 }
+        ]
+      };
+      const pts = layouts[elements.length] || layouts[4];
+      const map = {};
+      elements.forEach((el, idx) => {
+        map[el] = pts[idx];
+      });
+      state.nodePositions = map;
+    }
+
+    function initCityTraffic() {
+      const carColors = ['#ef4444', '#facc15', '#38bdf8', '#a855f7', '#fb923c', '#f8fafc'];
+      state.cars = [];
+      // Ruas horizontais em y = 0.14, 0.50, 0.86 | Ruas verticais em x = 0.14, 0.50, 0.86
+      const lanes = [0.14, 0.50, 0.86];
+      for (let i = 0; i < 9; i++) {
+        const isHorizontal = i % 2 === 0;
+        const lane = lanes[i % lanes.length];
+        const dir = i % 3 === 0 ? -1 : 1;
+        state.cars.push({
+          isHorizontal,
+          lane: lane + (dir > 0 ? 0.015 : -0.015),
+          pos: Math.random(),
+          dir,
+          speed: 0.08 + Math.random() * 0.06,
+          color: carColors[i % carColors.length]
+        });
+      }
+      updatePoliceCars();
+    }
+
+    function updatePoliceCars() {
+      state.policeCars = [];
+      const count = Math.min(state.wantedLevel, 4);
+      const lanes = [0.50, 0.14, 0.86, 0.50];
+      for (let i = 0; i < count; i++) {
+        const isHorizontal = i % 2 === 1;
+        const dir = i % 2 === 0 ? 1 : -1;
+        state.policeCars.push({
+          isHorizontal,
+          lane: lanes[i] + (dir > 0 ? 0.015 : -0.015),
+          pos: (i * 0.27) % 1,
+          dir,
+          speed: 0.15 + i * 0.015,
+          sirenPhase: i * 1.5
+        });
+      }
+    }
+
+    /* =========================================================================
+       6. GERENCIAMENTO DE MODOS, MISSÕES E INTERFACE
+       ========================================================================= */
+    function switchGameMode(mode) {
+      state.mode = mode;
+      state.selectedNode = null;
+      closeMissionBanner();
+      hideFeedback();
+
+      const btnCamp = document.getElementById('btnModeCampaign');
+      const btnSand = document.getElementById('btnModeSandbox');
+      const panelCamp = document.getElementById('campaignPanel');
+      const panelSand = document.getElementById('sandboxPanel');
+      const btnVerify = document.getElementById('btnVerifyMission');
+
+      if (mode === 'campaign') {
+        btnCamp.className = 'btn-arcade px-3 py-1.5 rounded text-xs font-arcade bg-yellow-500 text-zinc-950 border-yellow-700';
+        btnSand.className = 'btn-arcade px-3 py-1.5 rounded text-xs font-arcade bg-zinc-800 text-zinc-300 border-zinc-950';
+        panelCamp.classList.remove('hidden');
+        panelSand.classList.add('hidden');
+        btnVerify.classList.remove('hidden');
+        loadMission(state.currentMissionIndex, false);
+      } else {
+        btnSand.className = 'btn-arcade px-3 py-1.5 rounded text-xs font-arcade bg-cyan-400 text-zinc-950 border-cyan-700';
+        btnCamp.className = 'btn-arcade px-3 py-1.5 rounded text-xs font-arcade bg-zinc-800 text-zinc-300 border-zinc-950';
+        panelCamp.classList.add('hidden');
+        panelSand.classList.remove('hidden');
+        btnVerify.classList.add('hidden');
+        setSandboxSize(state.elements.length);
+      }
+    }
+
+    function renderMissionSelector() {
+      const bar = document.getElementById('missionSelectorBar');
+      bar.innerHTML = '';
+      MISSIONS.forEach((m, idx) => {
+        const isCurrent = idx === state.currentMissionIndex;
+        const isDone = state.completedMissions.has(m.id);
+        const btn = document.createElement('button');
+        btn.textContent = m.id;
+        btn.title = `${m.title} (${m.badge})`;
+        btn.onclick = () => loadMission(idx, true);
+
+        let cls = 'w-6 h-6 rounded font-arcade text-[10px] flex items-center justify-center border ';
+        if (isCurrent) {
+          cls += 'bg-lime-400 text-zinc-950 border-lime-200 font-bold scale-105';
+        } else if (isDone) {
+          cls += 'bg-emerald-800 text-emerald-200 border-emerald-500';
+        } else {
+          cls += 'bg-zinc-800 text-zinc-400 border-zinc-600 hover:border-lime-400';
+        }
+        btn.className = cls;
+        bar.appendChild(btn);
+      });
+    }
+
+    function loadMission(index, playSound = true) {
+      state.currentMissionIndex = index;
+      state.selectedNode = null;
+      closeMissionBanner();
+      hideFeedback();
+
+      const m = MISSIONS[index];
+      state.elements = [...m.elements];
+      state.edges = new Set(m.initialEdges.map(([a, b]) => `${a},${b}`));
+      computeNodeLayout(state.elements);
+
+      document.getElementById('pagerMissionTag').textContent = m.code;
+      document.getElementById('pagerPropertyBadge').textContent = m.badge;
+      document.getElementById('pagerTitle').textContent = m.title;
+      document.getElementById('pagerBriefing').textContent = m.briefing;
+      document.getElementById('pagerMathRule').textContent = m.mathRule;
+
+      // Habilitar/desabilitar edição no mapa (Missão 6 é inspeção)
+      const inspBox = document.getElementById('inspectionControls');
+      const btnReset = document.getElementById('btnResetEdges');
+      const btnClear = document.getElementById('btnClearAllEdges');
+      const hintText = document.getElementById('mapHintText');
+
+      if (m.editable) {
+        inspBox.classList.add('hidden');
+        btnReset.disabled = false;
+        btnClear.disabled = false;
+        hintText.innerHTML = 'Clique no <strong class="text-yellow-400">Esconderijo origem</strong> e no <strong class="text-cyan-400">destino</strong>. Clique 2x no mesmo para <strong class="text-emerald-400">laço</strong>.';
+      } else {
+        inspBox.classList.remove('hidden');
+        btnReset.disabled = true;
+        btnClear.disabled = true;
+        hintText.innerHTML = 'Modo <strong class="text-cyan-400">AUDITORIA POLICIAL</strong>: Inspecione o mapa e responda no painel ao lado.';
+        populateCounterexampleSelect(m.elements);
+        document.getElementById('chkPropRef').checked = false;
+        document.getElementById('chkPropSym').checked = false;
+        document.getElementById('chkPropAnti').checked = false;
+        document.getElementById('chkPropTrans').checked = false;
+      }
+
+      if (playSound) SoundFX.pagerBeep();
+      renderMissionSelector();
+      syncAllUI();
+    }
+
+    function populateCounterexampleSelect(elements) {
+      const sel = document.getElementById('selectCounterexample');
+      sel.innerHTML = '<option value="">-- Selecione o par ordenado (a, b) --</option>';
+      for (const a of elements) {
+        for (const b of elements) {
+          if (a === b) continue;
+          const opt = document.createElement('option');
+          opt.value = `${a},${b}`;
+          opt.textContent = `(${a}, ${b})`;
+          sel.appendChild(opt);
+        }
+      }
+    }
+
+    function setSandboxSize(size) {
+      state.elements = Array.from({ length: size }, (_, i) => String(i + 1));
+      state.edges.clear();
+      state.selectedNode = null;
+      computeNodeLayout(state.elements);
+
+      [3, 4, 5].forEach(s => {
+        const b = document.getElementById(`btnSize${s}`);
+        if (s === size) {
+          b.className = 'px-2 py-0.5 rounded font-arcade text-xs bg-cyan-400 text-zinc-950 font-bold';
+        } else {
+          b.className = 'px-2 py-0.5 rounded font-arcade text-xs bg-zinc-800 border border-zinc-600 text-zinc-300';
+        }
+      });
+
+      SoundFX.clickNode();
+      syncAllUI();
+    }
+
+    function resetUserRelation() {
+      if (state.mode === 'campaign') {
+        const m = MISSIONS[state.currentMissionIndex];
+        if (!m.editable) return;
+        state.edges = new Set(m.initialEdges.map(([a, b]) => `${a},${b}`));
+      } else {
+        state.edges.clear();
+      }
+      state.selectedNode = null;
+      hideFeedback();
+      SoundFX.removeEdge();
+      syncAllUI();
+    }
+
+    function clearAllEdges() {
+      if (state.mode === 'campaign' && !MISSIONS[state.currentMissionIndex].editable) return;
+      state.edges.clear();
+      state.selectedNode = null;
+      hideFeedback();
+      SoundFX.removeEdge();
+      syncAllUI();
+    }
+
+    function clearCurrentSelection() {
+      state.selectedNode = null;
+      SoundFX.clickNode();
+    }
+
+    function toggleEdge(a, b) {
+      if (state.mode === 'campaign' && !MISSIONS[state.currentMissionIndex].editable) {
+        showFeedback('Nesta missão de auditoria policial você não pode alterar as rotas do mapa!', false);
+        return;
+      }
+      const key = `${a},${b}`;
+      if (state.edges.has(key)) {
+        state.edges.delete(key);
+        SoundFX.removeEdge();
+      } else {
+        state.edges.add(key);
+        SoundFX.addEdge();
+      }
+      hideFeedback();
+      syncAllUI();
+    }
+
+    /* =========================================================================
+       7. VERIFICAÇÃO DE MISSÃO, PONTUAÇÃO E ESTRELAS DE PROCURADO
+       ========================================================================= */
+    function verifyCurrentMission() {
+      const m = MISSIONS[state.currentMissionIndex];
+      const result = m.validate(state.elements, state.edges);
+
+      if (result.ok) {
+        SoundFX.missionPassed();
+        const isFirstTime = !state.completedMissions.has(m.id);
+        const earned = isFirstTime ? m.reward * state.multiplier : Math.floor(m.reward * 0.25);
+        state.cash += earned;
+        state.multiplier = Math.min(state.multiplier + 1, 5);
+        state.wantedLevel = Math.max(0, state.wantedLevel - 1);
+        state.completedMissions.add(m.id);
+
+        updateHUD();
+        updatePoliceCars();
+        renderMissionSelector();
+        showFeedback(result.message, true);
+        openMissionBanner(true, earned, result.message);
+      } else {
+        SoundFX.policeSiren();
+        state.multiplier = 1;
+        state.wantedLevel = Math.min(5, state.wantedLevel + 1);
+        updateHUD();
+        updatePoliceCars();
+        showFeedback(result.message, false);
+      }
+    }
+
+    function openMissionBanner(passed, reward, desc) {
+      const banner = document.getElementById('missionBanner');
+      const box = document.getElementById('bannerBox');
+      const title = document.getElementById('bannerTitle');
+      const rew = document.getElementById('bannerReward');
+      const d = document.getElementById('bannerDesc');
+      const btnNext = document.getElementById('btnBannerNext');
+
+      banner.classList.remove('hidden');
+      box.className = 'animate-banner bg-zinc-900 border-4 border-yellow-400 rounded-xl p-5 max-w-md w-full shadow-2xl';
+      title.textContent = 'MISSION PASSED!';
+      title.className = 'font-arcade text-xl sm:text-2xl text-yellow-400 mb-2';
+      rew.textContent = `+$${reward.toLocaleString('en-US')}`;
+      d.textContent = desc;
+
+      if (state.currentMissionIndex < MISSIONS.length - 1) {
+        btnNext.textContent = 'PRÓXIMA MISSÃO ▶';
+      } else {
+        btnNext.textContent = 'IR PARA SANDBOX 🗺️';
+      }
+    }
+
+    function closeMissionBanner() {
+      document.getElementById('missionBanner').classList.add('hidden');
+    }
+
+    function handleBannerPrimaryAction() {
+      closeMissionBanner();
+      if (state.currentMissionIndex < MISSIONS.length - 1) {
+        loadMission(state.currentMissionIndex + 1, true);
+      } else {
+        switchGameMode('sandbox');
+      }
+    }
+
+    function showFeedback(msg, isSuccess) {
+      const box = document.getElementById('feedbackBox');
+      box.classList.remove('hidden');
+      if (isSuccess) {
+        box.className = 'rounded-lg p-3 border border-emerald-500 bg-emerald-950/70 text-emerald-200 text-base sm:text-lg leading-snug';
+        box.innerHTML = `<strong>✔ SUCESSO:</strong> ${msg}`;
+      } else {
+        box.className = 'rounded-lg p-3 border border-red-500 bg-red-950/75 text-red-200 text-base sm:text-lg leading-snug';
+        box.innerHTML = `<strong>🚨 ALERTA POLICIAL:</strong> ${msg}`;
+      }
+    }
+
+    function hideFeedback() {
+      document.getElementById('feedbackBox').classList.add('hidden');
+    }
+
+    function updateHUD() {
+      const formattedCash = '$' + String(state.cash).padStart(6, '0').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      document.getElementById('hudCash').textContent = formattedCash;
+      document.getElementById('hudMult').textContent = `${state.multiplier}x`;
+
+      const starsContainer = document.getElementById('hudStars');
+      let starsHTML = '';
+      for (let i = 1; i <= 5; i++) {
+        if (i <= state.wantedLevel) {
+          starsHTML += '<span class="text-yellow-400 star-active">★</span>';
+        } else {
+          starsHTML += '<span class="text-zinc-700">★</span>';
+        }
+      }
+      starsContainer.innerHTML = starsHTML;
+    }
+
+    /* =========================================================================
+       8. SINCRONIZAÇÃO DA NOTAÇÃO FORMAL, MATRIZ BOOLEANA E DIAGNÓSTICO
+       ========================================================================= */
+    function syncAllUI() {
+      // 1. Notação formal A e R
+      document.getElementById('displaySetA').textContent = `{${state.elements.join(', ')}}`;
+
+      const orderedPairs = [];
+      for (const a of state.elements) {
+        for (const b of state.elements) {
+          if (state.edges.has(`${a},${b}`)) {
+            orderedPairs.push(`(${a},${b})`);
+          }
+        }
+      }
+      document.getElementById('displaySetR').textContent =
+        orderedPairs.length > 0 ? `{ ${orderedPairs.join(', ')} }` : '∅ (relação vazia)';
+
+      // 2. Matriz Booleana M_R clicável
+      renderBooleanMatrix();
+
+      // 3. Análise em tempo real das propriedades
+      const analysis = analyzeRelation(state.elements, state.edges);
+      renderLiveProperties(analysis);
+    }
+
+    function renderBooleanMatrix() {
+      const container = document.getElementById('booleanMatrixContainer');
+      const els = state.elements;
+      const canEdit = state.mode === 'sandbox' || MISSIONS[state.currentMissionIndex].editable;
+
+      let html = '<table class="border-collapse font-mono-tech text-xs sm:text-sm">';
+      // Cabeçalho de colunas
+      html += '<tr><th class="w-6 h-6 text-zinc-500"></th>';
+      for (const col of els) {
+        html += `<th class="w-7 h-6 text-center text-yellow-400 font-bold">${col}</th>`;
+      }
+      html += '</tr>';
+
+      // Linhas
+      for (const row of els) {
+        html += `<tr><th class="w-6 h-7 text-center text-yellow-400 font-bold">${row}</th>`;
+        for (const col of els) {
+          const active = state.edges.has(`${row},${col}`);
+          const isDiag = row === col;
+          const cellBg = active
+            ? 'bg-cyan-500 text-zinc-950 font-bold border-cyan-300'
+            : isDiag
+              ? 'bg-zinc-900 text-zinc-400 border-zinc-700'
+              : 'bg-zinc-950 text-zinc-600 border-zinc-800';
+          const cursor = canEdit ? 'cursor-pointer hover:ring-2 hover:ring-yellow-400' : 'cursor-default';
+          html += `
+            <td onclick="toggleEdge('${row}','${col}')"
+                title="Par (${row}, ${col})"
+                class="w-7 h-7 text-center border ${cellBg} ${cursor} transition-colors">
+              ${active ? '1' : '0'}
+            </td>`;
+        }
+        html += '</tr>';
+      }
+      html += '</table>';
+      container.innerHTML = html;
+    }
+
+    function renderLiveProperties(analysis) {
+      const list = document.getElementById('livePropertiesList');
+      const items = [
+        { label: 'Reflexiva', ok: analysis.reflexive },
+        { label: 'Simétrica', ok: analysis.symmetric },
+        { label: 'Antissimétrica', ok: analysis.antisymmetric },
+        { label: 'Transitiva', ok: analysis.transitive },
+        { label: 'Equivalência', ok: analysis.isEquivalence, special: true },
+        { label: 'Ordem Parcial', ok: analysis.isPartialOrder, special: true }
+      ];
+
+      list.innerHTML = items.map(item => {
+        const badge = item.ok
+          ? `<span class="px-1.5 py-0.5 rounded text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/40">SIM</span>`
+          : `<span class="px-1.5 py-0.5 rounded text-xs bg-zinc-900 text-zinc-500 border border-zinc-800">NÃO</span>`;
+        const textCls = item.special && item.ok ? 'text-yellow-300 font-bold' : 'text-zinc-300';
+        return `
+          <div class="flex items-center justify-between border-b border-zinc-900 pb-0.5">
+            <span class="${textCls}">${item.label}</span>
+            ${badge}
+          </div>`;
+      }).join('');
+
+      // Caixa de contraexemplo explicativo
+      const ceBox = document.getElementById('liveCounterexampleBox');
+      if (state.mode === 'campaign' && state.currentMissionIndex === 5) {
+        ceBox.innerHTML = '<span class="text-cyan-400 font-bold">🕵️ Modo Auditoria:</span> O diagnóstico detalhado está oculto durante a inspeção policial!';
+        return;
+      }
+
+      if (analysis.isEquivalence) {
+        const classes = getEquivalenceClasses(state.elements, state.edges);
+        ceBox.innerHTML = `<span class="text-emerald-400 font-bold">★ Relação de Equivalência!</span> Classes: ${classes.map(c => `{${c.join(',')}}`).join(', ')}`;
+      } else if (analysis.isPartialOrder) {
+        ceBox.innerHTML = `<span class="text-yellow-400 font-bold">★ Ordem Parcial (Poset)!</span> Reflexiva, antissimétrica e transitiva.`;
+      } else {
+        const firstFail =
+          analysis.counterexamples.reflexive ||
+          analysis.counterexamples.symmetric ||
+          analysis.counterexamples.transitive ||
+          analysis.counterexamples.antisymmetric;
+        ceBox.innerHTML = `<span class="text-amber-400 font-bold">Contraexemplo ativo:</span> ${firstFail}`;
+      }
+    }
+
+    /* =========================================================================
+       9. RENDERIZAÇÃO DO MAPA TOP-DOWN ESTILO GTA 1 (CANVAS 2D)
+       ========================================================================= */
+    const canvas = document.getElementById('cityCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function resizeCanvas() {
+      const wrapper = document.getElementById('canvasWrapper');
+      const rect = wrapper.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.floor(rect.width * dpr);
+      canvas.height = Math.floor(rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function getNodePixelPos(el, w, h) {
+      const norm = state.nodePositions[el] || { x: 0.5, y: 0.5 };
+      return {
+        x: norm.x * w,
+        y: norm.y * h
+      };
+    }
+
+    function drawCityBackground(w, h) {
+      // Asfalto base
+      ctx.fillStyle = '#262930';
+      ctx.fillRect(0, 0, w, h);
+
+      // Coordenadas das ruas principais
+      const vRoads = [0.14 * w, 0.50 * w, 0.86 * w];
+      const hRoads = [0.14 * h, 0.50 * h, 0.86 * h];
+      const roadW = Math.max(26, Math.min(w, h) * 0.085);
+
+      // Quarteirões (Calçadas + Prédios Top-Down)
+      const xBounds = [0, vRoads[0] - roadW / 2, vRoads[0] + roadW / 2, vRoads[1] - roadW / 2, vRoads[1] + roadW / 2, vRoads[2] - roadW / 2, vRoads[2] + roadW / 2, w];
+      const yBounds = [0, hRoads[0] - roadW / 2, hRoads[0] + roadW / 2, hRoads[1] - roadW / 2, hRoads[1] + roadW / 2, hRoads[2] - roadW / 2, hRoads[2] + roadW / 2, h];
+
+      const blockIndicesX = [0, 2, 4, 6];
+      const blockIndicesY = [0, 2, 4, 6];
+
+      const roofColors = ['#3b4252', '#434c5e', '#4c566a', '#374151', '#3f3f46'];
+
+      blockIndicesX.forEach((xi, bx) => {
+        blockIndicesY.forEach((yi, by) => {
+          const bx0 = xBounds[xi];
+          const bx1 = xBounds[xi + 1];
+          const by0 = yBounds[yi];
+          const by1 = yBounds[yi + 1];
+          const bw = bx1 - bx0;
+          const bh = by1 - by0;
+          if (bw <= 4 || bh <= 4) return;
+
+          // Calçada
+          ctx.fillStyle = '#52525b';
+          ctx.fillRect(bx0, by0, bw, bh);
+
+          // Borda da calçada
+          ctx.strokeStyle = '#71717a';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(bx0 + 1, by0 + 1, bw - 2, bh - 2);
+
+          // Prédio ou Praça dentro do quarteirão
+          const pad = Math.min(8, bw * 0.12, bh * 0.12);
+          if ((bx + by) % 5 === 2) {
+            // Parque / Praça verde estilo GTA 1
+            ctx.fillStyle = '#166534';
+            ctx.fillRect(bx0 + pad, by0 + pad, bw - pad * 2, bh - pad * 2);
+            ctx.fillStyle = '#15803d';
+            ctx.beginPath();
+            ctx.arc(bx0 + bw * 0.5, by0 + bh * 0.5, Math.min(bw, bh) * 0.18, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            // Sombra do prédio
+            ctx.fillStyle = 'rgba(0,0,0,0.45)';
+            ctx.fillRect(bx0 + pad + 4, by0 + pad + 4, bw - pad * 2, bh - pad * 2);
+
+            // Telhado do prédio
+            const roofColor = roofColors[(bx * 3 + by) % roofColors.length];
+            ctx.fillStyle = roofColor;
+            ctx.fillRect(bx0 + pad, by0 + pad, bw - pad * 2, bh - pad * 2);
+
+            // Detalhe de claraboia / heliponto / ar-condicionado no telhado
+            ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(bx0 + pad + 4, by0 + pad + 4, bw - pad * 2 - 8, bh - pad * 2 - 8);
+          }
+        });
+      });
+
+      // Faixas amarelas tracejadas nas ruas
+      ctx.save();
+      ctx.strokeStyle = '#eab308';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([10, 10]);
+
+      vRoads.forEach(vx => {
+        ctx.beginPath();
+        ctx.moveTo(vx, 0);
+        ctx.lineTo(vx, h);
+        ctx.stroke();
+      });
+
+      hRoads.forEach(hy => {
+        ctx.beginPath();
+        ctx.moveTo(0, hy);
+        ctx.lineTo(w, hy);
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    function updateAndDrawTraffic(dt, w, h) {
+      // Carros civis
+      for (const car of state.cars) {
+        car.pos += car.dir * car.speed * dt;
+        if (car.pos > 1.08) car.pos = -0.08;
+        if (car.pos < -0.08) car.pos = 1.08;
+
+        const cx = car.isHorizontal ? car.pos * w : car.lane * w;
+        const cy = car.isHorizontal ? car.lane * h : car.pos * h;
+        drawPixelCar(cx, cy, car.isHorizontal, car.dir, car.color, false, 0);
+      }
+
+      // Viaturas policiais (quando wantedLevel > 0)
+      for (const cop of state.policeCars) {
+        cop.pos += cop.dir * cop.speed * dt;
+        cop.sirenPhase += dt * 10;
+        if (cop.pos > 1.08) cop.pos = -0.08;
+        if (cop.pos < -0.08) cop.pos = 1.08;
+
+        const cx = cop.isHorizontal ? cop.pos * w : cop.lane * w;
+        const cy = cop.isHorizontal ? cop.lane * h : cop.pos * h;
+        drawPixelCar(cx, cy, cop.isHorizontal, cop.dir, '#111827', true, cop.sirenPhase);
+      }
+    }
+
+    function drawPixelCar(x, y, isHorizontal, dir, color, isPolice, sirenPhase) {
+      ctx.save();
+      ctx.translate(x, y);
+      if (!isHorizontal) ctx.rotate(Math.PI / 2);
+      if (dir < 0) ctx.scale(-1, 1);
+
+      // Sombra
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.fillRect(-9, -4, 20, 11);
+
+      // Carroceria
+      ctx.fillStyle = color;
+      ctx.fillRect(-10, -5, 20, 10);
+
+      // Capô/teto branco se for polícia
+      if (isPolice) {
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(-4, -5, 8, 10);
+        // Giroflex azul e vermelho piscando
+        const flash = Math.sin(sirenPhase) > 0;
+        ctx.fillStyle = flash ? '#ef4444' : '#3b82f6';
+        ctx.fillRect(-1, -4, 3, 4);
+        ctx.fillStyle = flash ? '#3b82f6' : '#ef4444';
+        ctx.fillRect(-1, 0, 3, 4);
+      } else {
+        // Para-brisa
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(2, -4, 4, 8);
+      }
+
+      // Faróis
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(9, -4, 1.5, 2.5);
+      ctx.fillRect(9, 1.5, 1.5, 2.5);
+
+      ctx.restore();
+    }
+
+    function drawEdges(w, h) {
+      const nodeRadius = Math.max(20, Math.min(w, h) * 0.052);
+
+      for (const key of state.edges) {
+        const [a, b] = key.split(',');
+        const isHovered = state.hoverEdge === key;
+
+        if (a === b) {
+          // Desenhar Laço (a,a)
+          const p = getNodePixelPos(a, w, h);
+          const angleOut = Math.atan2(p.y - h / 2, p.x - w / 2);
+          const loopDist = nodeRadius * 1.25;
+          const loopRadius = nodeRadius * 0.68;
+          const lx = p.x + Math.cos(angleOut) * loopDist;
+          const ly = p.y + Math.sin(angleOut) * loopDist;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(lx, ly, loopRadius, 0, Math.PI * 2);
+          ctx.strokeStyle = isHovered ? '#facc15' : '#10b981';
+          ctx.lineWidth = isHovered ? 4.5 : 3.2;
+          ctx.stroke();
+
+          // Ponta de seta no laço
+          const arrowAngle = angleOut + Math.PI * 0.62;
+          const ax = lx + Math.cos(arrowAngle) * loopRadius;
+          const ay = ly + Math.sin(arrowAngle) * loopRadius;
+          drawArrowHead(ax, ay, arrowAngle + Math.PI / 2, isHovered ? '#facc15' : '#10b981', 9);
+          ctx.restore();
+        } else {
+          // Aresta direcionada entre dois nós distintos
+          const p1 = getNodePixelPos(a, w, h);
+          const p2 = getNodePixelPos(b, w, h);
+          const hasReverse = state.edges.has(`${b},${a}`);
+
+          const dx = p2.x - p1.x;
+          const dy = p2.y - p1.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 1) continue;
+
+          const ux = dx / dist;
+          const uy = dy / dist;
+          // Normal perpendicular para curvar quando houver aresta reversa
+          const nx = -uy;
+          const ny = ux;
+
+          const curveOffset = hasReverse ? 22 : 0;
+          const midX = (p1.x + p2.x) / 2 + nx * curveOffset;
+          const midY = (p1.y + p2.y) / 2 + ny * curveOffset;
+
+          // Ponto inicial e final na borda dos círculos dos nós
+          const startAngle = Math.atan2(midY - p1.y, midX - p1.x);
+          const endAngle = Math.atan2(midY - p2.y, midX - p2.x);
+
+          const sx = p1.x + Math.cos(startAngle) * (nodeRadius + 2);
+          const sy = p1.y + Math.sin(startAngle) * (nodeRadius + 2);
+          const ex = p2.x + Math.cos(endAngle) * (nodeRadius + 4);
+          const ey = p2.y + Math.sin(endAngle) * (nodeRadius + 4);
+
+          const strokeColor = isHovered
+            ? '#f87171'
+            : hasReverse
+              ? '#38bdf8'
+              : '#22d3ee';
+
+          ctx.save();
+          // Sombra da rota
+          ctx.beginPath();
+          ctx.moveTo(sx, sy + 2);
+          ctx.quadraticCurveTo(midX, midY + 2, ex, ey + 2);
+          ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+          ctx.lineWidth = 5;
+          ctx.stroke();
+
+          // Linha principal da rota
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.quadraticCurveTo(midX, midY, ex, ey);
+          ctx.strokeStyle = strokeColor;
+          ctx.lineWidth = isHovered ? 4.5 : 3.2;
+          ctx.stroke();
+
+          // Ponta de seta na chegada
+          const tangentAngle = Math.atan2(ey - midY, ex - midX);
+          drawArrowHead(ex, ey, tangentAngle, strokeColor, 11);
+          ctx.restore();
+        }
+      }
+    }
+
+    function drawArrowHead(x, y, angle, color, size = 10) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-size, -size * 0.55);
+      ctx.lineTo(-size * 0.78, 0);
+      ctx.lineTo(-size, size * 0.55);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawNodes(w, h) {
+      const nodeRadius = Math.max(20, Math.min(w, h) * 0.052);
+
+      for (const el of state.elements) {
+        const p = getNodePixelPos(el, w, h);
+        const isSelected = state.selectedNode === el;
+        const isHovered = state.hoverNode === el;
+
+        ctx.save();
+
+        // Anel pulsante se selecionado como origem
+        if (isSelected) {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, nodeRadius + 8, 0, Math.PI * 2);
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = 3;
+          ctx.setLineDash([6, 4]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // Sombra do ponto de controle
+        ctx.beginPath();
+        ctx.arc(p.x + 3, p.y + 4, nodeRadius, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0,0,0,0.6)';
+        ctx.fill();
+
+        // Base circular estilo marcador GTA
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, nodeRadius, 0, Math.PI * 2);
+        ctx.fillStyle = isSelected ? '#fef08a' : isHovered ? '#fde047' : '#facc15';
+        ctx.fill();
+
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = '#18181b';
+        ctx.stroke();
+
+        // Anel interno
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, nodeRadius - 5, 0, Math.PI * 2);
+        ctx.strokeStyle = '#ca8a04';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Rótulo do elemento do conjunto A
+        ctx.fillStyle = '#09090b';
+        ctx.font = `bold ${Math.floor(nodeRadius * 0.85)}px "Press Start 2P", monospace`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(el, p.x, p.y + 1);
+
+        ctx.restore();
+      }
+    }
+
+    function renderLoop(timestamp) {
+      const dt = Math.min(0.05, (timestamp - state.lastTime) / 1000 || 0.016);
+      state.lastTime = timestamp;
+
+      const rect = canvas.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+
+      ctx.clearRect(0, 0, w, h);
+      drawCityBackground(w, h);
+      updateAndDrawTraffic(dt, w, h);
+      drawEdges(w, h);
+      drawNodes(w, h);
+
+      requestAnimationFrame(renderLoop);
+    }
+
+    /* =========================================================================
+       10. INTERAÇÃO MOUSE / TOQUE NO MAPA (CLICAR NÓS E ARESTAS)
+       ========================================================================= */
+    function getPointerPos(evt) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+      const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+      return {
+        x: clientX - rect.left,
+        y: clientY - rect.top,
+        w: rect.width,
+        h: rect.height
+      };
+    }
+
+    function findNodeAt(x, y, w, h) {
+      const nodeRadius = Math.max(20, Math.min(w, h) * 0.052) + 6;
+      for (const el of state.elements) {
+        const p = getNodePixelPos(el, w, h);
+        if (Math.hypot(x - p.x, y - p.y) <= nodeRadius) {
+          return el;
+        }
+      }
+      return null;
+    }
+
+    function findEdgeAt(x, y, w, h) {
+      const nodeRadius = Math.max(20, Math.min(w, h) * 0.052);
+      for (const key of state.edges) {
+        const [a, b] = key.split(',');
+        if (a === b) {
+          const p = getNodePixelPos(a, w, h);
+          const angleOut = Math.atan2(p.y - h / 2, p.x - w / 2);
+          const lx = p.x + Math.cos(angleOut) * (nodeRadius * 1.25);
+          const ly = p.y + Math.sin(angleOut) * (nodeRadius * 1.25);
+          const loopRadius = nodeRadius * 0.68;
+          if (Math.abs(Math.hypot(x - lx, y - ly) - loopRadius) < 10) {
+            return key;
+          }
+        } else {
+          const p1 = getNodePixelPos(a, w, h);
+          const p2 = getNodePixelPos(b, w, h);
+          const hasReverse = state.edges.has(`${b},${a}`);
+          const dx = p2.x - p1.x;
+          const dy = p2.y - p1.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 1) continue;
+          const nx = -dy / dist;
+          const ny = dx / dist;
+          const curveOffset = hasReverse ? 22 : 0;
+          const midX = (p1.x + p2.x) / 2 + nx * curveOffset;
+          const midY = (p1.y + p2.y) / 2 + ny * curveOffset;
+
+          // Amostragem de pontos ao longo da curva quadrática
+          for (let t = 0.15; t <= 0.85; t += 0.05) {
+            const qx = (1 - t) * (1 - t) * p1.x + 2 * (1 - t) * t * midX + t * t * p2.x;
+            const qy = (1 - t) * (1 - t) * p1.y + 2 * (1 - t) * t * midY + t * t * p2.y;
+            if (Math.hypot(x - qx, y - qy) < 11) {
+              return key;
+            }
+          }
+        }
+      }
+      return null;
+    }
+
+    canvas.addEventListener('mousemove', (e) => {
+      const { x, y, w, h } = getPointerPos(e);
+      state.hoverNode = findNodeAt(x, y, w, h);
+      state.hoverEdge = state.hoverNode ? null : findEdgeAt(x, y, w, h);
+    });
+
+    canvas.addEventListener('click', (e) => {
+      const { x, y, w, h } = getPointerPos(e);
+      const clickedNode = findNodeAt(x, y, w, h);
+
+      if (clickedNode) {
+        if (!state.selectedNode) {
+          state.selectedNode = clickedNode;
+          SoundFX.clickNode();
+        } else {
+          // Segundo clique: cria/remove rota (inclusive laço se clickedNode === selectedNode)
+          const origin = state.selectedNode;
+          state.selectedNode = null;
+          toggleEdge(origin, clickedNode);
+        }
+        return;
+      }
+
+      // Se não clicou em nó, verifica se clicou em uma seta existente para removê-la
+      const clickedEdge = findEdgeAt(x, y, w, h);
+      if (clickedEdge) {
+        const [a, b] = clickedEdge.split(',');
+        state.selectedNode = null;
+        toggleEdge(a, b);
+        return;
+      }
+
+      // Clique no vazio limpa seleção
+      if (state.selectedNode) {
+        state.selectedNode = null;
+        SoundFX.clickNode();
+      }
+    });
+
+    /* =========================================================================
+       11. INICIALIZAÇÃO DO JOGO
+       ========================================================================= */
+    window.addEventListener('resize', resizeCanvas);
+
+    window.onload = function () {
+      resizeCanvas();
+      initCityTraffic();
+      updateHUD();
+      loadMission(0, false);
+      requestAnimationFrame(renderLoop);
+    };
+  </script>
+</body>
+</html>
